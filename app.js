@@ -93,8 +93,9 @@ function build(){
 const T=THREE,S=new T.Scene(),C=new T.PerspectiveCamera(40,1,.1,100),R=new T.WebGLRenderer({alpha:true,antialias:true}),el=R.domElement
 $('scene').append(el);R.setPixelRatio(Math.min(devicePixelRatio,2))
 const v=(...a)=>new T.Vector3(...a),rand=Math.random,pi=Math.PI
-S.add(new T.HemisphereLight(0xfff3db,0xc29867,1.8))
+const hemi=new T.HemisphereLight(0xfff3db,0xc29867,1.8);S.add(hemi)
 let light=new T.DirectionalLight(0xffe3ac,2.2);light.position.set(-4,8,5);S.add(light)
+const climate=window.createWeather?.(hemi,light)
 function mesh(g,col,pos){let m=new T.Mesh(g,new T.MeshStandardMaterial({color:col,flatShading:true}));m.position.copy(pos);S.add(m);return m}
 function limb(a,b,r,s,col=0x603344){
  let dir=b.clone().sub(a),m=mesh(new T.CylinderGeometry(s,r,dir.length+.04,8),col,a.clone().lerp(b,.5))
@@ -133,6 +134,7 @@ async function loadTree(){
   const map=await loader.loadAsync(name+'.png')
   map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping
   const mat=new T.MeshStandardMaterial({map,side:T.DoubleSide,alphaTest:name==='Bark'?0:.32,roughness:1,emissiveMap:map,emissive:0x888888})
+  climate?.material(name,mat)
   const model=new T.Mesh(geo,mat);model.scale.setScalar(.093);model.position.y=-2.62;S.add(model)
  }))
  if(offset!==data.byteLength)throw Error('tree size')
@@ -197,6 +199,7 @@ el.onpointerup=e=>{
  let hit=ray.intersectObjects(cards)[0];if(hit){let d=hit.object.userData;$('caption').textContent=d.sample?'示範心願':'一張心願';$('view').src=d.img;$('reader').showModal()}
 }
 R.setAnimationLoop(t=>{
+ climate?.frame(t||0)
  motions.forEach(update=>update(t||0));theta+=(target-theta)*.1;let r=dist/zoom,y=.12
  C.position.set(r*Math.sin(theta)*Math.cos(tilt),y+r*Math.sin(tilt+.05),r*Math.cos(theta)*Math.cos(tilt));C.lookAt(0,y,0)
  cards.forEach((m,i)=>m.material.rotation=.09*Math.sin(t*.0015+i*13));R.render(S,C)
