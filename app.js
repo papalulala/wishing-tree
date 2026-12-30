@@ -29,6 +29,10 @@ p.onpointermove=e=>{
 p.onpointerup=p.onpointercancel=p.onlostpointercapture=finishStroke
 window.addEventListener('blur',()=>{pen=null})
 ed.addEventListener('close',()=>{pen=null})
+// Keep touch gestures inside the editor even when a stroke crosses its edge.
+ed.addEventListener('touchmove',event=>{
+ if(event.cancelable)event.preventDefault()
+},{passive:false})
 $('undo').onclick=()=>{if(!send.disabled){pen=null;strokes.pop();redraw();request=null}}
 $('clearAll').onclick=()=>{if(!send.disabled){pen=null;strokes=[];redraw();request=null}}
 $('write').onclick=()=>{msg.textContent='';ed.showModal()}

@@ -36,7 +36,7 @@ body.dark header{color:#fff4ce;text-shadow:0 1px 6px #251333}
 #twilight,#midnight{position:absolute;inset:0;pointer-events:none;opacity:0}
 #twilight{mix-blend-mode:multiply}
 header{transition:color 1.8s,text-shadow 1.8s}h1 img{transition:filter 1.8s}
-@media(max-width:720px){#manage{top:max(14dvh,84px);right:12px;bottom:auto;z-index:2}}@media(max-height:510px){#manage{top:8px;right:8px;font-size:12px;padding:8px}}#paper{display:block;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#editor{max-height:94dvh;overflow:auto}@media(max-width:720px){#manage{top:calc(min(27.72vw,13.22dvh,136px) + 44px)}}@media(max-height:510px) and (min-width:480px){#manage{top:8px}}
+@media(max-width:720px){#manage{top:max(14dvh,84px);right:12px;bottom:auto;z-index:2}}@media(max-height:510px){#manage{top:8px;right:8px;font-size:12px;padding:8px}}#paper{display:block;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}@media(max-width:720px){#manage{top:calc(min(27.72vw,13.22dvh,136px) + 44px)}}@media(max-height:510px) and (min-width:480px){#manage{top:8px}}
 #paper,#gallery img,#view.wish{background:transparent url(wish-paper.png) center/100% 100% no-repeat;aspect-ratio:5070/3691;height:auto}
 #view.wish{width:min(100%,89dvh);object-fit:fill}
 #gallery label{background:transparent}
@@ -50,6 +50,47 @@ footer::after{
  transform:translateY(-60%);
  background:url(wish-cat.png) center / contain no-repeat;
  pointer-events:none;
+}
+
+html:has(#editor[open]),body:has(#editor[open]){
+ overflow:hidden;
+ overscroll-behavior:none;
+ touch-action:none;
+}
+#editor{
+ position:fixed;
+ inset:0 0 auto;
+ margin:0 auto;
+ top:50%;
+ top:50svh;
+ transform:translateY(-50%);
+ overflow:hidden;
+ overscroll-behavior:none;
+ touch-action:none;
+ padding:14px;
+}
+#editor h2{font-size:21px;margin:0;line-height:30px}
+#editor p{margin:6px 0;line-height:19px}
+#editor #msg{min-height:19px}
+#editor nav{gap:6px}
+#editor nav button{padding:7px 11px;line-height:21px}
+#paper{
+ margin:8px auto;
+ width:min(100%,calc((100vh - 260px) * 1.3736));
+ width:min(100%,calc((100svh - 260px) * 1.3736));
+}
+@media(max-height:520px){
+ #editor{padding:7px}
+ #editor h2{font-size:17px;line-height:22px}
+ #editor p{font-size:12px;line-height:16px;margin:3px 0}
+ #editor #msg{min-height:16px}
+ #editor nav button{padding:4px 10px}
+ #paper{margin:4px auto;width:min(100%,calc((100svh - 190px) * 1.3736))}
+}
+@media(max-height:390px) and (orientation:landscape){
+ #editor[open]{display:grid;grid-template-columns:1fr 165px;align-items:center;gap:4px 10px}
+ #paper{grid-area:1/1/6/2;width:min(100%,calc((100svh - 36px) * 1.3736))}
+ #editor h2{letter-spacing:0}
 }
 </style>
 <div id=skyPatch></div><canvas id=wheat aria-hidden="true"></canvas><div id=tone></div><div id=mist></div><div id=twilight></div><div id=midnight></div><canvas id=far></canvas><canvas id=birds aria-hidden="true"></canvas><div id=scene></div><canvas id=near></canvas>
@@ -70,7 +111,7 @@ footer::after{
 <section id=panel hidden><p id=total></p><div id=gallery></div>
 <nav><button id=prev>上一頁</button><button id=next>下一頁</button><button id=migrate>匯入本機</button><button id=download>下載 ZIP</button><button id=logout>登出</button><button id=remove disabled>刪除所選</button></nav></section>
 <p id=adminMsg role=status></p></dialog>
-<script src=config.js></script><script src=jszip.min.js></script><script src=qrcode.js></script><script src=three.min.js></script><script src="wheat.js?v=1"></script><script src="birds.js?v=3"></script><script src="weather.js?v=11"></script><script src="app.js?v=cloud5"></script></html>
+<script src=config.js></script><script src=jszip.min.js></script><script src=qrcode.js></script><script src=three.min.js></script><script src="wheat.js?v=1"></script><script src="birds.js?v=3"></script><script src="weather.js?v=11"></script><script src="app.js?v=cloud6"></script></html>
 
 
 
