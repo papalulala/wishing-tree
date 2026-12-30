@@ -34,6 +34,8 @@ $('clearAll').onclick=()=>{if(!send.disabled){pen=null;strokes=[];redraw();reque
 $('write').onclick=()=>{msg.textContent='';ed.showModal()}
 $('cancel').onclick=()=>ed.close()
 $('closeView').onclick=()=>$('reader').close()
+const artwork=new Image()
+artwork.src='wish-paper.png'
 function build(){
 const T=THREE,S=new T.Scene(),C=new T.PerspectiveCamera(40,1,.1,100),R=new T.WebGLRenderer({alpha:true,antialias:true}),el=R.domElement
 $('scene').append(el);R.setPixelRatio(Math.min(devicePixelRatio,2))
@@ -100,12 +102,17 @@ anchors.sort((a,b)=>Math.atan2(a.x,a.z)-Math.atan2(b.x,b.z))
 function card(img,i,sample=false){
  let a=anchors[(i*17+18)%anchors.length],b=a.clone();b.y-=1.04+(i%4)*.21+Math.floor(i/36)%4*.5
  const rope=limb(a,b,.012,.012,0xffce81)
- let sheet=document.createElement('canvas');sheet.width=528;sheet.height=380
+ let sheet=document.createElement('canvas');sheet.width=528;sheet.height=384
  let g=sheet.getContext('2d'),tex=new T.CanvasTexture(sheet)
- g.fillStyle=['#ffdb93','#f8a9b3','#a5e4df','#dabdff'][i%4];g.fillRect(0,0,528,380);g.fillStyle='#fff5de';g.fillRect(12,12,504,356)
- if(sample){g.fillStyle='#903d53';g.textAlign='center';g.font='bold 114px serif';g.fillText(img,264,235);img=sheet.toDataURL()}
- else{let im=new Image();im.onload=()=>{g.drawImage(im,12,22,504,336);tex.needsUpdate=true};im.src=img}
- let m=new T.Sprite(new T.SpriteMaterial({map:tex,rotation:(rand()-.5)*.32}));m.position.copy(b);m.position.y-=.19;m.scale.set(.57,.41,1);m.userData={img,sample,rope,id:saved[cards.length]?.id};if(highlight===m.userData.id)m.userData.born=performance.now();S.add(m);cards.push(m)
+ const im=new Image()
+ im.onload=async()=>{
+  await artwork.decode()
+  g.drawImage(artwork,0,0,sheet.width,sheet.height)
+  g.drawImage(im,0,0,sheet.width,sheet.height)
+  tex.needsUpdate=true
+ }
+ im.src=img
+ let m=new T.Sprite(new T.SpriteMaterial({map:tex,rotation:(rand()-.5)*.32}));m.position.copy(b);m.position.y-=.19;m.scale.set(.57,.415,1);m.userData={img,sample,rope,id:saved[cards.length]?.id};if(highlight===m.userData.id)m.userData.born=performance.now();S.add(m);cards.push(m)
  return Math.atan2(b.x,b.z)
 }
 hang=(img,fresh)=>{let i=cards.length,a=card(img,Array.from({length:36},(_,k)=>k).filter(k=>k>29||k%4!==1)[i%28]+36*Math.floor(i/28));if(fresh){target=theta+Math.atan2(Math.sin(a-theta),Math.cos(a-theta));zoom=1;tilt=0}
@@ -145,7 +152,7 @@ R.setAnimationLoop(t=>{
 
  motions.forEach(update=>update(t||0));theta+=(target-theta)*.1;let r=dist/zoom,y=.12
  C.position.set(r*Math.sin(theta)*Math.cos(tilt),y+r*Math.sin(tilt+.05),r*Math.cos(theta)*Math.cos(tilt));C.lookAt(0,y,0);climate?.frame(t||0,C)
- cards.forEach((m,i)=>{m.material.rotation=.09*Math.sin(t*.0015+i*13);if(m.userData.born){const f=Math.max(0,1-(t-m.userData.born)/2300);m.material.color.setRGB(1+f,1+.6*f,1);m.scale.set(.57*(1+f),.41*(1+f),1)}});R.render(S,C)
+ cards.forEach((m,i)=>{m.material.rotation=.09*Math.sin(t*.0015+i*13);if(m.userData.born){const f=Math.max(0,1-(t-m.userData.born)/2300);m.material.color.setRGB(1+f,1+.6*f,1);m.scale.set(.57*(1+f),.415*(1+f),1)}});R.render(S,C)
 })
 }
 
@@ -200,7 +207,7 @@ async function refresh(rotate=false){
  }catch{$('count').textContent='連線中斷，正在重試'}finally{working=false}
 }
 async function openCard(d){
- reading=d.id;$('view').src=d.img;$('caption').textContent='一張心願';$('reader').showModal()
+ reading=d.id;$('view').classList.add('wish');$('view').src=d.img;$('caption').textContent='一張心願';$('reader').showModal()
  try{const [full]=await images([d.id],true);if(full&&reading===d.id)$('view').src=full.img}catch{}
 }
 async function upload(d,auth=''){
@@ -280,7 +287,20 @@ action('download',async()=>{
   if(!token)return
   const batch=list.slice(i,i+20),rows=await images(batch,true)
   if(rows.length!==batch.length)throw Error()
-  for(const row of rows)zip.file(row.id+'.png',row.img.split(',')[1],{base64:true})
+  await artwork.decode()
+  const output=document.createElement('canvas')
+  output.width=1440
+  output.height=1048
+  const brush=output.getContext('2d')
+  for(const row of rows){
+   const inkImage=new Image()
+   inkImage.src=row.img
+   await inkImage.decode()
+   brush.clearRect(0,0,output.width,output.height)
+   brush.drawImage(artwork,0,0,output.width,output.height)
+   brush.drawImage(inkImage,0,0,output.width,output.height)
+   zip.file(row.id+'.png',output.toDataURL().split(',')[1],{base64:true})
+  }
   note.textContent='正在打包 '+(i+rows.length)+' / '+list.length
  }
  const a=document.createElement('a');a.href=URL.createObjectURL(await zip.generateAsync({type:'blob'}));a.download='wishes.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);note.textContent='已建立 ZIP'
@@ -288,7 +308,7 @@ action('download',async()=>{
 $('hint').textContent='請使用許願樹管理員帳號登入，請勿輸入 GitHub 或資料庫密碼。'
 const url=location.origin+location.pathname+'#write',q=qrcode(0,'M');q.addData(url);q.make()
 $('qr').innerHTML=q.createSvgTag(4,16)
-$('qr').onclick=()=>{reading=null;$('caption').textContent='掃碼許願';$('view').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(q.createSvgTag(10,40));$('reader').showModal()}
+$('qr').onclick=()=>{reading=null;$('view').classList.remove('wish');$('caption').textContent='掃碼許願';$('view').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(q.createSvgTag(10,40));$('reader').showModal()}
 if(room){$('cancel').textContent='關閉看樹';ed.showModal()}
 build()
 if(cfg.url&&cfg.key){
