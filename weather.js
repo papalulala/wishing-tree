@@ -1,6 +1,7 @@
 window.createWeather=function(hemi,key){
  const $=id=>document.getElementById(id),menu=$('weather'),again=$('replay')
  const far=$('far').getContext('2d'),near=$('near').getContext('2d')
+ const field=window.createWheat?.(document.getElementById("wheat"))
  const themes={
   sun:[0xfff9dc,0xffcd70,2.05,0xfff0ad,3.65,0x887043],
   rain:[0xe0eeff,0x9ca49a,1.9,0xfff8e3,1.4,0x737979],
@@ -91,6 +92,7 @@ window.createWeather=function(hemi,key){
   glow(near,w*.405,h*.326,unit*.21,'#ffdf693b')
  }
  function frame(now,camera){
+  field?.(now,mode)
   if(mode==='sun'&&camera)key.position.set(-6,7,3).applyQuaternion(camera.quaternion)
   const resized=w!==innerWidth||h!==innerHeight
   if(!resized&&last>=0&&(mode==='dusk'||(mode==='rain'&&cleared)||now-last<32))return
@@ -140,4 +142,5 @@ window.createWeather=function(hemi,key){
  }
  return {material,frame}
 }
+
 
