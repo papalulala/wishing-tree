@@ -3,6 +3,8 @@ begin;
 create schema if not exists wish_private;
 revoke all on schema wish_private from public,anon,authenticated;
 create table wish_private.admins(uid uuid primary key references auth.users(id) on delete cascade);
+create table wish_private.visitors(id uuid primary key, last_sent timestamptz not null);
+alter table wish_private.visitors enable row level security;
 create table wish_private.cards(
  id uuid primary key, seq bigint generated always as identity unique,
  created_at timestamptz default now() not null, img text not null, thumb text not null
@@ -25,9 +27,9 @@ language sql stable security definer set search_path='' as $$
  select c.id,case when originals then c.img else c.thumb end from wish_private.cards c
  where c.id=any(ids) limit 40
 $$;
-create function public.wish_add(card_id uuid, png text, preview text) returns void
+create function public.wish_add(card_id uuid, png text, preview text, visitor_id uuid) returns void
 language plpgsql security definer set search_path='' as $$
-declare admin boolean:=public.wish_admin(); source text; raw bytea;
+declare admin boolean:=public.wish_admin(); source text; raw bytea; remaining integer;
 begin
  if png is null or preview is null or length(png)>500000 or length(preview)>65000 then raise exception 'image size'; end if;
  foreach source in array array[png,preview] loop
@@ -39,6 +41,14 @@ begin
  end loop;
  perform 1 from wish_private.state for update;
  if exists(select 1 from wish_private.cards where id=card_id) then return; end if;
+ if not admin then
+  if visitor_id is null then raise exception 'visitor required'; end if;
+  select ceil(extract(epoch from last_sent + interval '3 minutes' - clock_timestamp()))::integer into remaining
+    from wish_private.visitors where id=visitor_id;
+  if remaining>0 then raise exception 'wish_wait:%',remaining; end if;
+  delete from wish_private.visitors where last_sent <= clock_timestamp()-interval '3 minutes';
+  insert into wish_private.visitors values(visitor_id,clock_timestamp());
+ end if;
  if not admin and ((select count(*) from wish_private.cards where created_at>now()-interval '1 minute')>=120
  or (select count(*) from wish_private.cards)>=2500) then raise exception 'capacity'; end if;
  insert into wish_private.cards(id,img,thumb) values(card_id,png,preview);
@@ -51,7 +61,7 @@ begin
  delete from wish_private.cards where id=any(ids);
  update wish_private.state set revision=revision+1 where singleton=true;
 end $$;
-revoke all on function public.wish_admin(), public.wish_remove(uuid[]), public.wish_get(uuid[],boolean), public.wish_index(bigint), public.wish_add(uuid,text,text) from public,anon,authenticated;
+revoke all on function public.wish_admin(), public.wish_remove(uuid[]), public.wish_get(uuid[],boolean), public.wish_index(bigint), public.wish_add(uuid,text,text,uuid) from public,anon,authenticated;
 grant execute on function public.wish_admin(), public.wish_remove(uuid[]) to authenticated;
-grant execute on function public.wish_get(uuid[],boolean), public.wish_index(bigint), public.wish_add(uuid,text,text) to anon,authenticated;
+grant execute on function public.wish_get(uuid[],boolean), public.wish_index(bigint), public.wish_add(uuid,text,text,uuid) to anon,authenticated;
 commit;

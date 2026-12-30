@@ -13,7 +13,7 @@ function finishStroke(e){
  if(e.pointerId===pen)pen=null
 }
 p.onpointerdown=e=>{
- if(send.disabled||e.isPrimary===false||e.button!==0)return
+ if(submitting||e.isPrimary===false||e.button!==0)return
  pen=e.pointerId
  try{p.setPointerCapture(pen)}catch{}
  strokes.push([ink,point(e)])
@@ -22,7 +22,7 @@ p.onpointerdown=e=>{
  redraw()
 }
 p.onpointermove=e=>{
- if(pen!==e.pointerId||send.disabled)return
+ if(pen!==e.pointerId||submitting)return
  strokes.at(-1).push(point(e))
  redraw()
 }
@@ -33,8 +33,8 @@ ed.addEventListener('close',()=>{pen=null})
 ed.addEventListener('touchmove',event=>{
  if(event.cancelable)event.preventDefault()
 },{passive:false})
-$('undo').onclick=()=>{if(!send.disabled){pen=null;strokes.pop();redraw();request=null}}
-$('clearAll').onclick=()=>{if(!send.disabled){pen=null;strokes=[];redraw();request=null}}
+$('undo').onclick=()=>{if(!submitting){pen=null;strokes.pop();redraw();request=null}}
+$('clearAll').onclick=()=>{if(!submitting){pen=null;strokes=[];redraw();request=null}}
 $('write').onclick=()=>{msg.textContent='';ed.showModal()}
 $('cancel').onclick=()=>ed.close()
 $('closeView').onclick=()=>$('reader').close()
@@ -167,7 +167,12 @@ async function api(path,body,auth=''){
  const headers={'Content-Type':'application/json',apikey:cfg.key}
  if(auth)headers.Authorization='Bearer '+auth
  const res=await fetch(cfg.url+path,{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout?.(20000)})
- if(!res.ok)throw Error('請檢查網路、帳號或使用額度。')
+ if(!res.ok){
+  const error=await res.json().catch(()=>null)
+  const wait=/^wish_wait:(\d+)$/.exec(error?.message||'')
+  if(wait)cooldown(Number(wait[1]))
+  throw Error('請檢查網路、帳號或使用額度。')
+ }
  const raw=await res.text();return raw?JSON.parse(raw):null
 }
 const rpc=(name,data={},auth='')=>api('/rest/v1/rpc/wish_'+name,data,auth)
@@ -214,20 +219,46 @@ async function openCard(d){
  reading=d.id;$('view').classList.add('wish');$('view').src=d.img;$('caption').textContent='一張心願';$('reader').showModal()
  try{const [full]=await images([d.id],true);if(full&&reading===d.id)$('view').src=full.img}catch{}
 }
+let submitting=false,until=0
+const visitorKey='wishVisitorId',timeKey='wishNextSubmission'
+function visitor(){
+ let id=localStorage.getItem(visitorKey)
+ if(!id){id=crypto.randomUUID();localStorage.setItem(visitorKey,id)}
+ return id
+}
+function cooldown(seconds){
+ until=Date.now()+seconds*1000
+ try{localStorage.setItem(timeKey,String(until))}catch{}
+ updateButton()
+}
+function updateButton(){
+ if(submitting||!cfg.url||!cfg.key)return
+ const remaining=Math.max(0,Math.ceil((until-Date.now())/1000))
+ send.disabled=remaining>0
+ if(!remaining&&send.textContent==='送出心願 ✧')return
+ send.textContent=remaining?'請等 '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'):'送出心願 ✧'
+}
+try{until=Number(localStorage.getItem(timeKey))||0}catch{}
+window.addEventListener('storage',e=>{
+ if(e.key===timeKey){until=Number(e.newValue)||0;updateButton()}
+})
+setInterval(updateButton,1000)
+updateButton()
 async function upload(d,auth=''){
  const tmp=document.createElement('canvas');tmp.width=240;tmp.height=160
  const im=new Image();im.src=d.img;await im.decode()
  tmp.getContext('2d').drawImage(im,0,0,240,160)
- return rpc('add',{card_id:d.id,png:d.img,preview:tmp.toDataURL()},auth)
+ return rpc('add',{card_id:d.id,png:d.img,preview:tmp.toDataURL(),visitor_id:auth?null:visitor()},auth)
 }
 send.onclick=async()=>{
+ if(submitting||Date.now()<until)return
  if(!strokes.length){msg.textContent='請先寫下心願';return}
- pen=null;pen=null;send.disabled=true;msg.textContent='正在送出…'
+ pen=null;submitting=true;send.disabled=true;msg.textContent='正在送出…'
  try{
   request??={id:crypto.randomUUID(),img:p.toDataURL()}
   if(request.img.length>500000){msg.textContent='圖畫太大，請減少筆畫再試';return}
-  await upload(request);request=null;strokes=[];redraw();msg.textContent='已掛上許願樹！';await refresh()
- }catch{msg.textContent='未確認送出，筆跡已保留，請重試。'}finally{send.disabled=false}
+  await upload(request);cooldown(180);request=null;strokes=[];redraw();msg.textContent='已掛上許願樹！';await refresh()
+ }catch{msg.textContent=Date.now()<until?'請等倒數結束，筆跡已保留。':'未確認送出，筆跡已保留，請重試。'}finally{submitting=false;updateButton()}
 }
 function lock(){
  clearTimeout(adminTimer);token='';selected.clear();$('gallery').replaceChildren();$('login').reset();$('login').hidden=false;$('panel').hidden=true;note.textContent=''
