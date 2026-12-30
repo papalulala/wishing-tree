@@ -40,6 +40,17 @@ header{transition:color 1.8s,text-shadow 1.8s}h1 img{transition:filter 1.8s}
 #paper,#gallery img,#view.wish{background:transparent url(wish-paper.png) center/100% 100% no-repeat;aspect-ratio:5070/3691;height:auto}
 #view.wish{width:min(100%,89dvh);object-fit:fill}
 #gallery label{background:transparent}
+footer::after{
+ content:"";
+ position:absolute;
+ left:59%;
+ width:min(56%,calc(50vw - 9% - 6px));
+ aspect-ratio:2263/560;
+ top:0;
+ transform:translateY(-60%);
+ background:url(wish-cat.png) center / contain no-repeat;
+ pointer-events:none;
+}
 </style>
 <div id=skyPatch></div><canvas id=wheat aria-hidden="true"></canvas><div id=tone></div><div id=mist></div><div id=twilight></div><div id=midnight></div><canvas id=far></canvas><canvas id=birds aria-hidden="true"></canvas><div id=scene></div><canvas id=near></canvas>
 <header><h1><img src="boai-title.png" width="8840" height="3769" alt="萬事 OK 許願樹"></h1>拖曳旋轉 · 雙指縮放 · 點卡片閱讀</header>
