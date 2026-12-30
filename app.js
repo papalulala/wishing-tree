@@ -199,9 +199,9 @@ el.onpointerup=e=>{
  let hit=ray.intersectObjects(cards)[0];if(hit){let d=hit.object.userData;$('caption').textContent=d.sample?'示範心願':'一張心願';$('view').src=d.img;$('reader').showModal()}
 }
 R.setAnimationLoop(t=>{
- climate?.frame(t||0)
+
  motions.forEach(update=>update(t||0));theta+=(target-theta)*.1;let r=dist/zoom,y=.12
- C.position.set(r*Math.sin(theta)*Math.cos(tilt),y+r*Math.sin(tilt+.05),r*Math.cos(theta)*Math.cos(tilt));C.lookAt(0,y,0)
+ C.position.set(r*Math.sin(theta)*Math.cos(tilt),y+r*Math.sin(tilt+.05),r*Math.cos(theta)*Math.cos(tilt));C.lookAt(0,y,0);climate?.frame(t||0,C)
  cards.forEach((m,i)=>m.material.rotation=.09*Math.sin(t*.0015+i*13));R.render(S,C)
 })
 }

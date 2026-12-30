@@ -2,7 +2,7 @@ window.createWeather=function(hemi,key){
  const $=id=>document.getElementById(id),menu=$('weather'),again=$('replay')
  const far=$('far').getContext('2d'),near=$('near').getContext('2d')
  const themes={
-  sun:[0xfff5da,0xffbd68,2.1,0xffe3a2,3.1,0x887043],
+  sun:[0xfff9dc,0xffcd70,2.05,0xfff0ad,3.65,0x887043],
   rain:[0xe0eeff,0x9ca49a,1.9,0xfff8e3,1.4,0x737979],
   dusk:[0xffb9c5,0x885780,1.8,0xff9a42,3.2,0x915449],
   night:[0xa4c9ff,0x526299,1.25,0x91baff,1.05,0x374570]
@@ -35,11 +35,13 @@ window.createWeather=function(hemi,key){
     shader.fragmentShader='uniform float wheat;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
      #include <map_fragment>
      float tone = dot(diffuseColor.rgb, vec3(.27,.66,.07));
-     vec3 amber = mix(vec3(.26,.088,.003),vec3(1.,.69,.085),smoothstep(.025,.46,tone));
+     float grain = smoothstep(.018,.38,tone);
+     vec3 amber = mix(vec3(.52,.225,.009),vec3(1.,.765,.092),grain);
+     amber = mix(amber,vec3(1.,.91,.29),smoothstep(.37,.72,tone));
      diffuseColor.rgb = mix(diffuseColor.rgb,amber,wheat);
     `).replace('#include <emissivemap_fragment>',`
      #include <emissivemap_fragment>
-     totalEmissiveRadiance = mix(totalEmissiveRadiance, diffuseColor.rgb * .36, wheat);
+     totalEmissiveRadiance = mix(totalEmissiveRadiance, diffuseColor.rgb * .48, wheat);
     `)
    }
   }
@@ -64,7 +66,32 @@ window.createWeather=function(hemi,key){
   fade.addColorStop(0,'white');fade.addColorStop(1,'transparent')
   far.fillStyle=fade;far.fillRect(0,0,w,h);far.restore()
  }
- function frame(now){
+ function sunshine(t,unit){
+  const x=w*.145,y=h*.185
+  glow(far,x,y,unit*.5,'#ffe699b0')
+  glow(far,x,y,unit*.19,'#fffbd4f5')
+  dot(far,x,y,unit*.036,'#fffde5')
+  near.save()
+  near.globalCompositeOperation='screen'
+  near.translate(x,y)
+  const angle=Math.atan2(h*.24,w*.355),length=Math.hypot(w*.355,h*.24)+unit*.27
+  for(const [offset,width,opacity] of [[-.23,.095,.09],[-.13,.024,.14],[-.07,.052,.16],[.02,.115,.17],[.105,.018,.13],[.19,.063,.1]]){
+   near.save();near.rotate(angle+offset+.008*Math.sin(t*.34+offset*19))
+   const spread=length*width
+   const beam=near.createLinearGradient(0,0,length,0)
+   beam.addColorStop(0,'#fffce5');beam.addColorStop(.58,'#ffed99');beam.addColorStop(1,'rgba(255,221,115,0)')
+   near.fillStyle=beam;near.globalAlpha=opacity/5
+   for(let k=1;k<=5;k++){
+    near.beginPath();near.moveTo(0,-2);near.lineTo(length,-spread*k/5)
+    near.lineTo(length,spread*k/5);near.lineTo(0,2);near.fill()
+   }
+   near.restore()
+  }
+  near.restore()
+  glow(near,w*.405,h*.326,unit*.21,'#ffdf693b')
+ }
+ function frame(now,camera){
+  if(mode==='sun'&&camera)key.position.set(-6,7,3).applyQuaternion(camera.quaternion)
   const resized=w!==innerWidth||h!==innerHeight
   if(!resized&&last>=0&&(mode==='dusk'||(mode==='rain'&&cleared)||now-last<32))return
   last=now
@@ -104,7 +131,7 @@ window.createWeather=function(hemi,key){
   }else if(mode==='dusk'){
    glow(far,w*.2,h*.43,unit*.34,'#ffb443d9');dot(far,w*.2,h*.43,unit*.042,'#fff0ad')
   }else{
-   glow(far,w*.14,h*.18,unit*.46,'#fff4b97d')
+   sunshine(t,unit)
    for(const [a,b,c,d] of motes.slice(0,52)){
     near.globalAlpha=.35+.28*Math.sin(t+d)
     dot(near,((a+t*.013)%1)*w,h*(.88-((b+t*.021)%1)*.62)+8*Math.sin(d+t),.6+c*1.2,'#fff3b7')
