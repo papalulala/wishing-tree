@@ -309,7 +309,7 @@ $('hint').textContent='請使用許願樹管理員帳號登入，請勿輸入 Gi
 const url=location.origin+location.pathname+'#write',q=qrcode(0,'M');q.addData(url);q.make()
 $('qr').innerHTML=q.createSvgTag(4,16)
 $('qr').onclick=()=>{reading=null;$('view').classList.remove('wish');$('caption').textContent='掃碼許願';$('view').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(q.createSvgTag(10,40));$('reader').showModal()}
-if(room){$('cancel').textContent='關閉看樹';ed.showModal()}
+if(room)ed.showModal()
 build()
 if(cfg.url&&cfg.key){
  refresh();let ticks=0;setInterval(()=>refresh(++ticks%5===0),3000)
