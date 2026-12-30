@@ -42,14 +42,14 @@ begin
  if not admin and ((select count(*) from wish_private.cards where created_at>now()-interval '1 minute')>=120
  or (select count(*) from wish_private.cards)>=2500) then raise exception 'capacity'; end if;
  insert into wish_private.cards(id,img,thumb) values(card_id,png,preview);
- update wish_private.state set revision=revision+1;
+ update wish_private.state set revision=revision+1 where singleton=true;
 end $$;
 create function public.wish_remove(ids uuid[]) returns void language plpgsql security definer set search_path='' as $$
 begin
  if not public.wish_admin() then raise exception 'denied'; end if;
  perform 1 from wish_private.state for update;
  delete from wish_private.cards where id=any(ids);
- update wish_private.state set revision=revision+1;
+ update wish_private.state set revision=revision+1 where singleton=true;
 end $$;
 revoke all on function public.wish_admin(), public.wish_remove(uuid[]), public.wish_get(uuid[],boolean), public.wish_index(bigint), public.wish_add(uuid,text,text) from public,anon,authenticated;
 grant execute on function public.wish_admin(), public.wish_remove(uuid[]) to authenticated;
