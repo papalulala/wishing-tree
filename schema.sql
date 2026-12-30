@@ -7,6 +7,7 @@ create table wish_private.cards(
  id uuid primary key, seq bigint generated always as identity unique,
  created_at timestamptz default now() not null, img text not null, thumb text not null
 );
+create index wish_created on wish_private.cards(created_at);
 create table wish_private.state(singleton boolean primary key default true check(singleton),revision bigint not null default 0);
 insert into wish_private.state default values;
 alter table wish_private.cards enable row level security;
