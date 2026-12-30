@@ -57,7 +57,7 @@ window.createWeather=function(hemi,key){
  }
  function glow(g,x,y,r,color){
   const gr=g.createRadialGradient(x,y,0,x,y,r)
-  gr.addColorStop(0,color);gr.addColorStop(1,'transparent')
+  gr.addColorStop(0,color);gr.addColorStop(1,color.slice(0,7)+'00')
   g.fillStyle=gr;g.fillRect(x-r,y-r,r*2,r*2)
  }
  function dot(g,x,y,r,c){
@@ -111,7 +111,7 @@ window.createWeather=function(hemi,key){
    if(strength<=0||point.z>1||point.z< -1)continue
    const fx=px+unit*.018*sin(d+age*5),fy=py-unit*age*(.05+.09*c)
    near.globalAlpha=sin(age*pi)*Math.min(1,strength*2)
-   glow(near,fx,fy,5+c*7,'#fffde6d9')
+   glow(near,fx,fy,5+c*7,'#ffffffb8')
    dot(near,fx,fy,.85+c*1.65,'#fff')
   }
   near.globalAlpha=1
@@ -163,5 +163,6 @@ window.createWeather=function(hemi,key){
  }
  return {material,frame,attach:model=>{leaves=model}}
 }
+
 
 
