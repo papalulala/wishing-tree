@@ -90,8 +90,8 @@ function build(){
 const T=THREE,S=new T.Scene(),C=new T.PerspectiveCamera(40,1,.1,100),R=new T.WebGLRenderer({alpha:true,antialias:true}),el=R.domElement
 $('scene').append(el);R.setPixelRatio(Math.min(devicePixelRatio,2))
 const v=(...a)=>new T.Vector3(...a),rand=Math.random,pi=Math.PI
-S.add(new T.HemisphereLight(0xffeeee,0xc285af,1.8))
-let light=new T.DirectionalLight(0xffdeb4,2.2);light.position.set(-4,8,5);S.add(light)
+S.add(new T.HemisphereLight(0xfff3db,0xc29867,1.8))
+let light=new T.DirectionalLight(0xffe3ac,2.2);light.position.set(-4,8,5);S.add(light)
 function mesh(g,col,pos){let m=new T.Mesh(g,new T.MeshStandardMaterial({color:col,flatShading:true}));m.position.copy(pos);S.add(m);return m}
 function limb(a,b,r,s,col=0x603344){
  let dir=b.clone().sub(a),m=mesh(new T.CylinderGeometry(s,r,dir.length+.04,8),col,a.clone().lerp(b,.5))
@@ -135,8 +135,16 @@ async function loadTree(){
  if(offset!==data.byteLength)throw Error('tree size')
 }
 loadTree().catch(e=>{console.error(e);$('count').textContent='樹木載入失敗，請重新整理'})
-let hill=mesh(new T.IcosahedronGeometry(1,2),0x493359,v(0,-3,0));hill.scale.set(2.9,.44,2.1)
-for(let j=0;j<130;j++){let a=rand()*pi*2,r=rand()*2.45;mesh(new T.IcosahedronGeometry(.018+rand()*.035),0xffb2ad,v(r*Math.sin(a),-2.54-.037*r*r,.72*r*Math.cos(a)))}
+
+const shade=new Uint8Array(128*128*4)
+for(let i=0;i<128*128;i++){
+ const x=(i%128-64)/64,y=(Math.floor(i/128)-64)/64,r=x*x+y*y
+ shade.set([59,34,12,Math.round(115*Math.max(0,1-r)**3+110*Math.exp(-r*26))],i*4)
+}
+const shadowMap=new T.DataTexture(shade,128,128)
+shadowMap.needsUpdate=true
+const shadow=new T.Sprite(new T.SpriteMaterial({map:shadowMap,transparent:true,depthWrite:false}))
+shadow.scale.set(5.6,.68,1);shadow.position.set(0,-2.65,0);S.add(shadow)
 let theta=0,target=0,zoom=1,dist,tilt=0,cards=[],ray=new T.Raycaster()
 anchors.sort((a,b)=>Math.atan2(a.x,a.z)-Math.atan2(b.x,b.z))
 function card(img,i,sample=false){
@@ -156,9 +164,6 @@ $('count').textContent=saved.length+' 張心願卡'}
 saved.forEach((d,i)=>hang(d.img,!!room&&i===saved.length-1));$('count').textContent=saved.length+' 張心願卡'
 function resize(){
  let w=innerWidth,h=innerHeight;R.setSize(w,h);C.aspect=w/h;C.updateProjectionMatrix();dist=Math.max(15.6,13.4/C.aspect)
- let sky=$('sky');sky.width=w;sky.height=h;let g=sky.getContext('2d')
- for(let i=0;i<w*h/2400;i++){let x=rand()*w,y=rand()*h,r=rand()**5*2+.35;g.fillStyle='rgba(255,240,201,'+(.3+rand()*.7)+')';g.beginPath();g.arc(x,y,r,0,7);g.fill();if(r>2){g.fillRect(x-5,y-.4,10,.8);g.fillRect(x-.4,y-5,.8,10)}}
- for(let k=0;k<3;k++){g.fillStyle=['#65467d','#403666','#211f48'][k];g.beginPath();g.moveTo(0,h);for(let x=0;x<=w+5;x+=5)g.lineTo(x,h*(.7+k*.077+.065*Math.sin(x/w*3.14)+.02*Math.sin(x*.022+k*8)+.012*Math.sin(x*.056)));g.lineTo(w,h);g.fill()}
 }
 window.onresize=resize;resize()
 function scale(f){zoom=Math.max(.65,Math.min(3.6,zoom*f))}
