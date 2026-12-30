@@ -27,8 +27,14 @@ body:is([data-weather=night],[data-weather=dusk]) header{color:#fff4ce;text-shad
 #replay{padding:4px 7px;margin-left:5px;font-size:13px}
 @media(max-width:720px){#climate{top:max(15%,82px);left:2%}#manage{top:max(15%,82px);bottom:auto;right:2%}header{top:1.5%}#weather{font-size:13px}}
 @media(max-height:510px){#climate,#manage{top:2%}header{font-size:12px}#climate{padding:0 5px}}
-@media(max-width:540px) and (max-height:510px){#climate,#manage{top:65px}}body[data-weather=sun] #near{mix-blend-mode:screen}</style>
-<div id=tone></div><canvas id=far></canvas><div id=scene></div><canvas id=wheat aria-hidden="true"></canvas><canvas id=near></canvas>
+@media(max-width:540px) and (max-height:510px){#climate,#manage{top:65px}}body[data-weather=sun] #near{mix-blend-mode:screen}
+/* Match the painted sky's cover sizing and feather a strip of clear sky over the still flock. */
+#skyPatch{position:absolute;pointer-events:none;width:max(100vw,177.683dvh);height:max(100dvh,56.28vw);left:50%;top:54%;transform:translate(-50%,-65%);background:url('harvest.png') center/100% 100% no-repeat;mask-image:radial-gradient(ellipse 4.2% 5.8% at 10.3% 19.7%,black 63%,transparent),radial-gradient(ellipse 2.7% 3% at 14.9% 24.4%,black 60%,transparent),radial-gradient(ellipse 2.7% 3% at 19.4% 28.9%,black 60%,transparent)}
+@media(max-aspect-ratio:4/5){#skyPatch{width:145vw;height:100dvh}}
+@media(min-aspect-ratio:2/1){#skyPatch{width:100vw;height:100dvh}}
+#birds{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+</style>
+<div id=skyPatch></div><div id=tone></div><canvas id=far></canvas><canvas id=birds aria-hidden="true"></canvas><div id=scene></div><canvas id=wheat aria-hidden="true"></canvas><canvas id=near></canvas>
 <div id=climate><select id=weather aria-label="天氣模式"><option value=sun>☀　燦爛午後</option><option value=rain>☂　雨後彩虹</option><option value=dusk>◒　絢麗黃昏</option><option value=night>☾　螢火星夜</option></select><button id=replay hidden aria-label="重播細雨">再下雨</button></div><header><h1>Wishing Tree</h1>拖曳旋轉 · 雙指縮放 · 點卡片閱讀</header>
 <aside><button id=plus aria-label=放大>＋</button><button id=home aria-label=重設>⌂</button><button id=minus aria-label=縮小>−</button></aside>
 <footer><div id=qr>連線中…</div><div><b>掃碼寫下心願</b><div id=count></div><button id=write>✎　我要許願</button></div></footer>

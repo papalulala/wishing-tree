@@ -1,6 +1,7 @@
 window.createWeather=function(hemi,key){
  const $=id=>document.getElementById(id),menu=$('weather'),again=$('replay')
  const far=$('far').getContext('2d'),near=$('near').getContext('2d')
+ const flock=window.createFlock?.($('birds'))
  const field=window.createWheat?.(document.getElementById("wheat"))
  const themes={
   sun:[0xfff9dc,0xffcd70,2.05,0xfff0ad,3.65,0x887043],
@@ -117,6 +118,7 @@ window.createWeather=function(hemi,key){
   near.globalAlpha=1
  }
  function frame(now,camera){
+  flock?.(now,mode)
   field?.(now,mode)
 
   const resized=w!==innerWidth||h!==innerHeight
