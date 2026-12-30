@@ -136,7 +136,7 @@ window.createWeather=function(hemi,key){
    const amount=Math.min(1,Math.max(0,(15-t)/4))
    if(t>11)document.body.classList.add('clear')
    if(t>=15){
-    far.globalAlpha=Math.min(.45,(t-15)*.15);rainbow()
+    far.globalAlpha=0.10*Math.min(1,(t-15)/3);rainbow()
     if(t>=18)cleared=true
    }else{
     near.strokeStyle='rgba(235,247,255,.55)';near.lineWidth=.85;near.globalAlpha=amount
