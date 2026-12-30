@@ -1,5 +1,5 @@
 window.createWeather=function(hemi,key){
- const $=id=>document.getElementById(id),menu=$('weather'),again=$('replay')
+ const $=id=>document.getElementById(id)
  const far=$('far').getContext('2d'),near=$('near').getContext('2d')
  const flock=window.createFlock?.($('birds'))
  const field=window.createWheat?.(document.getElementById("wheat"))
@@ -22,16 +22,17 @@ window.createWeather=function(hemi,key){
   gold.value=mode==='sun'?1:0
   for(const m of materials)m.emissive.setHex(glow)
  }
- function startMode(){
-  mode=menu.value;start=performance.now();cleared=false;last=-100
+ const origin=performance.now()
+ function cycle(now){
+  const elapsed=Math.max(0,now-origin)%150000
+  const [next,offset]=elapsed<60000?['sun',0]:elapsed<90000?['rain',60000]:elapsed<120000?['dusk',90000]:['night',120000]
+  const since=now-(elapsed-offset)
+  if(next===mode&&Math.abs(start-since)<1)return
+  mode=next;start=since;cleared=false;last=-100
   document.body.dataset.weather=mode;document.body.classList.remove('clear')
-  again.hidden=true;illuminate()
-  try{localStorage.setItem('wishWeather',mode)}catch{}
+  illuminate()
  }
- let stored
- try{stored=localStorage.getItem('wishWeather')}catch{}
- menu.value=Object.hasOwn(themes,stored)?stored:'sun'
- menu.onchange=again.onclick=startMode;startMode()
+ cycle(origin)
  function material(name,m){
   materials.push(m)
   if(name==='Leaf'){
@@ -118,6 +119,7 @@ window.createWeather=function(hemi,key){
   near.globalAlpha=1
  }
  function frame(now,camera){
+  cycle(now)
   flock?.(now,mode)
   field?.(now,mode)
 
@@ -134,7 +136,7 @@ window.createWeather=function(hemi,key){
    const amount=Math.min(1,Math.max(0,(15-t)/4))
    if(t>11)document.body.classList.add('clear')
    if(t>=15){
-    again.hidden=false;far.globalAlpha=Math.min(.45,(t-15)*.15);rainbow()
+    far.globalAlpha=Math.min(.45,(t-15)*.15);rainbow()
     if(t>=18)cleared=true
    }else{
     near.strokeStyle='rgba(235,247,255,.55)';near.lineWidth=.85;near.globalAlpha=amount
