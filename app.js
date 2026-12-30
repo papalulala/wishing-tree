@@ -54,7 +54,7 @@ if(room){
   document.body.className=''
   if(!built){
    built=true;$('qr').style.display='none'
-   document.querySelector('footer b').textContent='星夜許願樹'
+   document.querySelector('footer b').textContent='Wishing Tree'
    build()
    watcher=new Peer()
    const offline=()=>document.querySelector('footer b').textContent='連線中斷 · 顯示已收到的卡片'
