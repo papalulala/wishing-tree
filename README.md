@@ -9,3 +9,7 @@ https://papalulala.github.io/wishing-tree/
 卡片存於展示瀏覽器的 localStorage，容量有限，清除網站資料即會移除。不同展示裝置各自保存。大量卡片可能重疊。沒有雲端備份或內容審核。
 
 靜態 HTML、Three.js、PeerJS、QR Code Generator。無須編譯。從 main 根目錄部署 GitHub Pages。
+
+## 模型與手機瀏覽
+
+使用提供的 tree-animate.zip 中左側樹木，由 Blender 烘焙為 40 個動畫取樣，循環 6.4 秒。手寫板按「關閉看樹」後可瀏覽、縮放和再次許願。持有該展示連結的人可取得展示端已儲存的卡片，請勿書寫私人資料。
