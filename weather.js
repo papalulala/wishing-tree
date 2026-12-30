@@ -9,7 +9,10 @@ window.createWeather=function(hemi,key){
   night:[0xa4c9ff,0x526299,1.25,0x91baff,1.05,0x374570]
  }
  let mode,start,last=-100,w,h,ratio,cleared=false
+ let leaves
+ const beamLine={value:new Float32Array(4)},screenSize={value:new Float32Array([1,1])}
  const materials=[],gold={value:0},random=Math.random,pi=Math.PI
+ const {sin,cos}=Math
  const motes=Array.from({length:480},()=>[random(),random(),random(),random()*pi*2])
  function illuminate(){
   const [sky,ground,intensity,sun,power,glow]=themes[mode]
@@ -32,8 +35,8 @@ window.createWeather=function(hemi,key){
   materials.push(m)
   if(name==='Leaf'){
    m.onBeforeCompile=shader=>{
-    shader.uniforms.wheat=gold
-    shader.fragmentShader='uniform float wheat;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    shader.uniforms.wheat=gold;shader.uniforms.beamLine=beamLine;shader.uniforms.screenSize=screenSize
+    shader.fragmentShader='uniform float wheat; uniform vec4 beamLine; uniform vec2 screenSize;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
      #include <map_fragment>
      float tone = dot(diffuseColor.rgb, vec3(.27,.66,.07));
      float grain = smoothstep(.018,.38,tone);
@@ -43,6 +46,10 @@ window.createWeather=function(hemi,key){
     `).replace('#include <emissivemap_fragment>',`
      #include <emissivemap_fragment>
      totalEmissiveRadiance = mix(totalEmissiveRadiance, diffuseColor.rgb * .48, wheat);
+     vec2 screenPoint=gl_FragCoord.xy/screenSize;
+     float shaft=abs(dot(vec3(screenPoint.x,1.0-screenPoint.y,1.0),beamLine.xyz));
+     float sunlit=1.0-smoothstep(.01,.105,shaft);
+     totalEmissiveRadiance += wheat*sunlit*vec3(.68,.52,.19)*(.55+grain);
     `)
    }
   }
@@ -67,15 +74,18 @@ window.createWeather=function(hemi,key){
   fade.addColorStop(0,'white');fade.addColorStop(1,'transparent')
   far.fillStyle=fade;far.fillRect(0,0,w,h);far.restore()
  }
- function sunshine(t,unit){
-  const x=w*.145,y=h*.185
-  glow(far,x,y,unit*.5,'#ffe699b0')
-  glow(far,x,y,unit*.19,'#fffbd4f5')
-  dot(far,x,y,unit*.036,'#fffde5')
+ function sunshine(t,unit,camera){
+  const x=w*(.025+.085*sin(t*.24)),y=-h*.16
+  const tx=w*.5+unit*.15*sin(t*.45),ty=h*.41+unit*.05*cos(t*.31)
+  const angle=Math.atan2(ty-y,tx-x),length=Math.hypot(tx-x,ty-y)+unit*.42
+  const nx=-sin(angle),ny=cos(angle)
+  beamLine.value.set([nx*w/unit,ny*h/unit,-(nx*x+ny*y)/unit,0])
+  screenSize.value.set([Math.floor(w*Math.min(devicePixelRatio,2)),Math.floor(h*Math.min(devicePixelRatio,2))])
+  if(camera)key.position.set(-cos(angle)*9,sin(angle)*9,3).applyQuaternion(camera.quaternion)
   near.save()
   near.globalCompositeOperation='screen'
   near.translate(x,y)
-  const angle=Math.atan2(h*.24,w*.355),length=Math.hypot(w*.355,h*.24)+unit*.27
+  
   for(const [offset,width,opacity] of [[-.23,.095,.09],[-.13,.024,.14],[-.07,.052,.16],[.02,.115,.17],[.105,.018,.13],[.19,.063,.1]]){
    near.save();near.rotate(angle+offset+.008*Math.sin(t*.34+offset*19))
    const spread=length*width
@@ -89,11 +99,26 @@ window.createWeather=function(hemi,key){
    near.restore()
   }
   near.restore()
-  glow(near,w*.405,h*.326,unit*.21,'#ffdf693b')
+  glow(near,tx,ty,unit*.23,'#ffec7252')
+  if(!leaves||!camera)return
+  camera.updateMatrixWorld();leaves.updateMatrixWorld()
+  const pos=leaves.geometry.attributes.position,point=leaves.position.clone()
+  for(let i=0;i<220;i++){
+   const [a,b,c,d]=motes[i],age=(t*(.27+c*.16)+b)%1
+   point.fromBufferAttribute(pos,Math.floor(a*pos.count)).applyMatrix4(leaves.matrixWorld).project(camera)
+   const px=(1+point.x)*w/2,py=(1-point.y)*h/2
+   const strength=1-Math.abs(nx*(px-x)+ny*(py-y))/(.105*unit)
+   if(strength<=0||point.z>1||point.z< -1)continue
+   const fx=px+unit*.018*sin(d+age*5),fy=py-unit*age*(.05+.09*c)
+   near.globalAlpha=sin(age*pi)*Math.min(1,strength*2)
+   glow(near,fx,fy,5+c*7,'#fffde6d9')
+   dot(near,fx,fy,.85+c*1.65,'#fff')
+  }
+  near.globalAlpha=1
  }
  function frame(now,camera){
   field?.(now,mode)
-  if(mode==='sun'&&camera)key.position.set(-6,7,3).applyQuaternion(camera.quaternion)
+
   const resized=w!==innerWidth||h!==innerHeight
   if(!resized&&last>=0&&(mode==='dusk'||(mode==='rain'&&cleared)||now-last<32))return
   last=now
@@ -133,14 +158,10 @@ window.createWeather=function(hemi,key){
   }else if(mode==='dusk'){
    glow(far,w*.2,h*.43,unit*.34,'#ffb443d9');dot(far,w*.2,h*.43,unit*.042,'#fff0ad')
   }else{
-   sunshine(t,unit)
-   for(const [a,b,c,d] of motes.slice(0,52)){
-    near.globalAlpha=.35+.28*Math.sin(t+d)
-    dot(near,((a+t*.013)%1)*w,h*(.88-((b+t*.021)%1)*.62)+8*Math.sin(d+t),.6+c*1.2,'#fff3b7')
-   }
+   sunshine(t,unit,camera)
   }
  }
- return {material,frame}
+ return {material,frame,attach:model=>{leaves=model}}
 }
 
 

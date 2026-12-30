@@ -135,7 +135,7 @@ async function loadTree(){
   map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping
   const mat=new T.MeshStandardMaterial({map,side:T.DoubleSide,alphaTest:name==='Bark'?0:.32,roughness:1,emissiveMap:map,emissive:0x888888})
   climate?.material(name,mat)
-  const model=new T.Mesh(geo,mat);model.scale.setScalar(.093);model.position.y=-2.62;S.add(model)
+  const model=new T.Mesh(geo,mat);model.scale.setScalar(.093);model.position.y=-2.62;S.add(model);if(name==="Leaf")climate?.attach(model)
  }))
  if(offset!==data.byteLength)throw Error('tree size')
 }
