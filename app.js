@@ -2,18 +2,35 @@ const $=id=>document.getElementById(id), room=location.hash.slice(1), ed=$('edit
 let strokes=[],ink='#302440',pen=null,hang,request
 function redraw(){
  ctx.clearRect(0,0,960,640);ctx.lineWidth=7;ctx.lineJoin=ctx.lineCap='round'
- for(let [color,...pts] of strokes){ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(...pts[0]);for(let pt of pts)ctx.lineTo(...pt);ctx.stroke()}
+ for(let [color,...pts] of strokes){ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(...pts[0]);if(pts.length===1)ctx.lineTo(pts[0][0]+.01,pts[0][1]);else for(let pt of pts)ctx.lineTo(...pt);ctx.stroke()}
 }
 for(let color of [ink,'#cb4360','#277a90','#da8426'].reverse()){
  let b=document.createElement('i');b.style.background=color;b.classList.toggle('active',color===ink)
  b.onclick=()=>{ink=color;document.querySelector('i.active').className='';b.className='active'};$('inks').prepend(b)
 }
 function point(e){let r=p.getBoundingClientRect();return [(e.clientX-r.left)*960/r.width,(e.clientY-r.top)*640/r.height]}
-p.onpointerdown=e=>{if(pen!==null||send.disabled)return;pen=e.pointerId;p.setPointerCapture(pen);strokes.push([ink,point(e)]);p.onpointermove(e)}
-p.onpointermove=e=>{if(pen===e.pointerId){strokes.at(-1).push(point(e));redraw();request=null;msg.textContent=''}}
-p.onlostpointercapture=()=>pen=null
-$('undo').onclick=()=>{if(!send.disabled){request=null;strokes.pop();redraw();request=null}}
-$('clearAll').onclick=()=>{if(!send.disabled){request=null;strokes=[];redraw();request=null}}
+function finishStroke(e){
+ if(e.pointerId===pen)pen=null
+}
+p.onpointerdown=e=>{
+ if(send.disabled||e.isPrimary===false||e.button!==0)return
+ pen=e.pointerId
+ try{p.setPointerCapture(pen)}catch{}
+ strokes.push([ink,point(e)])
+ request=null
+ msg.textContent=''
+ redraw()
+}
+p.onpointermove=e=>{
+ if(pen!==e.pointerId||send.disabled)return
+ strokes.at(-1).push(point(e))
+ redraw()
+}
+p.onpointerup=p.onpointercancel=p.onlostpointercapture=finishStroke
+window.addEventListener('blur',()=>{pen=null})
+ed.addEventListener('close',()=>{pen=null})
+$('undo').onclick=()=>{if(!send.disabled){pen=null;strokes.pop();redraw();request=null}}
+$('clearAll').onclick=()=>{if(!send.disabled){pen=null;strokes=[];redraw();request=null}}
 $('write').onclick=()=>{msg.textContent='';ed.showModal()}
 $('cancel').onclick=()=>ed.close()
 $('closeView').onclick=()=>$('reader').close()
@@ -138,7 +155,7 @@ const cache=new Map(),selected=new Set(),modal=$('admin'),note=$('adminMsg'),cfg
 async function api(path,body,auth=''){
  const headers={'Content-Type':'application/json',apikey:cfg.key}
  if(auth)headers.Authorization='Bearer '+auth
- const res=await fetch(cfg.url+path,{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(20000)})
+ const res=await fetch(cfg.url+path,{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout?.(20000)})
  if(!res.ok)throw Error('請檢查網路、帳號或使用額度。')
  const raw=await res.text();return raw?JSON.parse(raw):null
 }
@@ -194,9 +211,9 @@ async function upload(d,auth=''){
 }
 send.onclick=async()=>{
  if(!strokes.length){msg.textContent='請先寫下心願';return}
- send.disabled=true;msg.textContent='正在送出…'
- request??={id:crypto.randomUUID(),img:p.toDataURL()}
+ pen=null;pen=null;send.disabled=true;msg.textContent='正在送出…'
  try{
+  request??={id:crypto.randomUUID(),img:p.toDataURL()}
   if(request.img.length>500000){msg.textContent='圖畫太大，請減少筆畫再試';return}
   await upload(request);request=null;strokes=[];redraw();msg.textContent='已掛上許願樹！';await refresh()
  }catch{msg.textContent='未確認送出，筆跡已保留，請重試。'}finally{send.disabled=false}
