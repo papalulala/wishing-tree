@@ -64,7 +64,7 @@ html:has(#editor[open]),body:has(#editor[open]){
  top:50%;
  top:50svh;
  transform:translateY(-50%);
- overflow:hidden;
+ overflow:clip;
  overscroll-behavior:none;
  touch-action:none;
  padding:14px;
@@ -87,9 +87,9 @@ html:has(#editor[open]),body:has(#editor[open]){
  #editor nav button{padding:4px 10px}
  #paper{margin:4px auto;width:min(100%,calc((100svh - 190px) * 1.3736))}
 }
-@media(max-height:390px) and (orientation:landscape){
- #editor[open]{display:grid;grid-template-columns:1fr 165px;align-items:center;gap:4px 10px}
- #paper{grid-area:1/1/6/2;width:min(100%,calc((100svh - 36px) * 1.3736))}
+@media(max-height:430px) and (orientation:landscape){
+ #editor[open]{display:grid;grid-template-columns:minmax(0,1fr) 165px;align-items:center;gap:4px 10px}
+ #paper{grid-area:1/1/6/2;min-height:0;width:min(100%,calc((100svh - 66px) * 1.3736))}
  #editor h2{letter-spacing:0}
 }
 </style>
