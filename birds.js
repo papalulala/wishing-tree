@@ -17,7 +17,7 @@ window.createFlock=function(canvas){
   g.lineTo(-1,-.24);g.lineTo(-.64,0);g.lineTo(-1,.16)
   g.lineTo(-.46,.06);g.quadraticCurveTo(.13,.21,.42,0);g.fill();g.restore()
  }
- return (now,mode)=>{
+ return (now,mode,dawn=0)=>{
   if(now-last<33&&width===innerWidth&&height===innerHeight)return
   last=now
   if(width!==innerWidth||height!==innerHeight){
@@ -29,6 +29,7 @@ window.createFlock=function(canvas){
   const t=now/1000,phase=(t%22)/22,unit=Math.min(width,height)
   const lead=width*(phase*1.32-.06)
   g.fillStyle={sun:'#805536',rain:'#4e5257',dusk:'#4c2939',night:'#10152e'}[mode]
+  if(dawn>0)g.fillStyle='rgb('+[16,21,46].map((base,i)=>Math.round(base+([128,85,54][i]-base)*dawn)).join(',')+')'
   for(let i=0;i<3;i++){
    const x=lead-i*.084*width+.008*unit*sin(t*.85+i)
    const y=height*(.235+.039*sin(x/width*PI*2+.4)+[0,-.049,.038][i])+.009*unit*sin(t*1.37+i)

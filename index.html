@@ -2,7 +2,7 @@
 <title>Wishing Tree</title>
 <style>
 html{background:#ecd5b4}*{box-sizing:border-box}body{margin:0;background:#ecd5b4 url('harvest.png') center 54% / cover no-repeat;color:#fff4db;font:15px system-ui;height:100dvh;overflow:hidden;text-align:center}
-#scene{position:absolute;inset:0;width:100%;height:100%;touch-action:none}header,footer,aside{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}header{color:#4a321e;text-shadow:0 1px 5px #fff2d7;top:3%;pointer-events:none}h1,h2{font-family:serif;letter-spacing:.23em;margin:5px 0;font-weight:500}h1{margin:0 auto 6px}h1 img{display:block;width:min(65vw,32dvh,360px);height:auto;margin:auto;filter:drop-shadow(0 1px 3px #fff2d7aa)}body:is([data-weather=night],[data-weather=dusk]) h1 img{filter:brightness(0) invert(1) sepia(.28) drop-shadow(0 2px 4px #271633)}footer{bottom:3%;display:flex;align-items:center;gap:16px;text-align:left;background:#49351ee0;border:1px solid #ffefca55;padding:10px 18px 10px 10px;border-radius:20px;backdrop-filter:blur(12px)}#qr{background:white;border-radius:11px;color:#353154;display:grid;place-items:center;width:clamp(102px,14vh,145px);aspect-ratio:1;cursor:pointer}#qr svg{width:100%;height:auto}button{border:none;border-radius:32px;background:#ffdc90;color:#4b311c;font:inherit;padding:10px 20px;cursor:pointer}footer button{margin-top:9px;width:100%}aside{left:auto;right:3%;transform:none;top:45%;display:grid;gap:8px}aside button{background:#49351ec9;color:white;border:1px solid #ffffff50;padding:0;width:41px;height:41px;font-size:21px}
+#scene{position:absolute;inset:0;width:100%;height:100%;touch-action:none}header,footer,aside{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}header{color:#4a321e;text-shadow:0 1px 5px #fff2d7;top:3%;pointer-events:none}h1,h2{font-family:serif;letter-spacing:.23em;margin:5px 0;font-weight:500}h1{margin:0 auto 6px}h1 img{display:block;width:min(65vw,32dvh,360px);height:auto;margin:auto;filter:drop-shadow(0 1px 3px #fff2d7aa)}body.dark h1 img{filter:brightness(0) invert(1) sepia(.28) drop-shadow(0 2px 4px #271633)}footer{bottom:3%;display:flex;align-items:center;gap:16px;text-align:left;background:#49351ee0;border:1px solid #ffefca55;padding:10px 18px 10px 10px;border-radius:20px;backdrop-filter:blur(12px)}#qr{background:white;border-radius:11px;color:#353154;display:grid;place-items:center;width:clamp(102px,14vh,145px);aspect-ratio:1;cursor:pointer}#qr svg{width:100%;height:auto}button{border:none;border-radius:32px;background:#ffdc90;color:#4b311c;font:inherit;padding:10px 20px;cursor:pointer}footer button{margin-top:9px;width:100%}aside{left:auto;right:3%;transform:none;top:45%;display:grid;gap:8px}aside button{background:#49351ec9;color:white;border:1px solid #ffffff50;padding:0;width:41px;height:41px;font-size:21px}
 dialog{border:1px solid #ffffff44;background:#493723;color:#fff3d9;border-radius:25px;width:min(94vw,670px);padding:20px}dialog::backdrop{background:#39261399;backdrop-filter:blur(7px)}#paper,#view{width:100%;border-radius:10px;background:#fff6df;touch-action:none;margin:12px 0}nav{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap}nav button{padding:8px 13px}i{display:block;border-radius:50%;width:31px;height:31px;cursor:pointer;border:3px solid transparent}i.active{border-color:white}p{font-size:14px}button:disabled{opacity:.55}#view{max-height:65dvh;object-fit:contain}body.remote>*:not(dialog){display:none}
 @media(max-aspect-ratio:4/5){body{background-size:145% 100%}}@media(min-aspect-ratio:2/1){body{background-size:100% 100%}}
 #manage{position:absolute;top:3%;right:3%;background:#49351ed9;color:#fff2d7;font-size:14px;padding:9px 13px}
@@ -18,9 +18,9 @@ dialog{border:1px solid #ffffff44;background:#493723;color:#fff3d9;border-radius
 #tone{background:radial-gradient(ellipse at 12% 24%,#fff0a588,transparent 52%),linear-gradient(#ffdc8040,#ffb10e25);mix-blend-mode:soft-light}
 body[data-weather=rain] #tone{background:linear-gradient(#7390a7,#b4c8cc 48%,#91a8ab);mix-blend-mode:multiply;transition:opacity 3s}
 body[data-weather=rain].clear #tone{opacity:.38}
-body[data-weather=dusk] #tone{background:linear-gradient(#49317f,#b54b8c 22%,#ff8461 40%,#ffbe62 51%,#be6771 71%,#673462);mix-blend-mode:multiply}
-body[data-weather=night] #tone{background:linear-gradient(#0a1034,#1c3265 30%,#586bac 51%,#374878 65%,#1a254b);mix-blend-mode:multiply}
-body:is([data-weather=night],[data-weather=dusk]) header{color:#fff4ce;text-shadow:0 1px 6px #251333}
+body[data-weather=dusk] #twilight{background:linear-gradient(#49317f,#b54b8c 22%,#ff8461 40%,#ffbe62 51%,#be6771 71%,#673462);mix-blend-mode:multiply}
+#midnight{background:linear-gradient(#0a1034,#1c3265 30%,#586bac 51%,#374878 65%,#1a254b);mix-blend-mode:multiply}
+body.dark header{color:#fff4ce;text-shadow:0 1px 6px #251333}
 
 
 
@@ -33,8 +33,12 @@ body:is([data-weather=night],[data-weather=dusk]) header{color:#fff4ce;text-shad
 @media(max-aspect-ratio:4/5){#skyPatch{width:145vw;height:100dvh}}
 @media(min-aspect-ratio:2/1){#skyPatch{width:100vw;height:100dvh}}
 #birds{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+
+#twilight,#midnight{position:absolute;inset:0;pointer-events:none;opacity:0}
+#twilight{mix-blend-mode:multiply}
+header{transition:color 1.8s,text-shadow 1.8s}h1 img{transition:filter 1.8s}
 </style>
-<div id=skyPatch></div><div id=tone></div><canvas id=far></canvas><canvas id=birds aria-hidden="true"></canvas><div id=scene></div><canvas id=wheat aria-hidden="true"></canvas><canvas id=near></canvas>
+<div id=skyPatch></div><canvas id=wheat aria-hidden="true"></canvas><div id=tone></div><div id=twilight></div><div id=midnight></div><canvas id=far></canvas><canvas id=birds aria-hidden="true"></canvas><div id=scene></div><canvas id=near></canvas>
 <header><h1><img src="wishing-tree-title.png" width="3507" height="748" alt="Wishing Tree"></h1>拖曳旋轉 · 雙指縮放 · 點卡片閱讀</header>
 <aside><button id=plus aria-label=放大>＋</button><button id=home aria-label=重設>⌂</button><button id=minus aria-label=縮小>−</button></aside>
 <footer><div id=qr>連線中…</div><div><b>掃碼寫下心願</b><div id=count></div><button id=write>✎　我要許願</button></div></footer>
@@ -53,7 +57,7 @@ body:is([data-weather=night],[data-weather=dusk]) header{color:#fff4ce;text-shad
 <section id=panel hidden><p id=total></p><div id=gallery></div>
 <nav><button id=logout>登出</button><button id=remove disabled>刪除所選</button></nav></section>
 <p id=adminMsg role=status></p></dialog>
-<script src=peerjs.min.js></script><script src=qrcode.js></script><script src=three.min.js></script><script src="wheat.js?v=1"></script><script src="birds.js?v=1"></script><script src="weather.js?v=9"></script><script src="app.js?v=8"></script></html>
+<script src=peerjs.min.js></script><script src=qrcode.js></script><script src=three.min.js></script><script src="wheat.js?v=1"></script><script src="birds.js?v=2"></script><script src="weather.js?v=10"></script><script src="app.js?v=8"></script></html>
 
 
 
