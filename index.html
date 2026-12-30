@@ -7,7 +7,7 @@ dialog{border:1px solid #ffffff44;background:#493723;color:#fff3d9;border-radius
 @media(max-aspect-ratio:4/5){body{background-size:145% 100%}}@media(min-aspect-ratio:2/1){body{background-size:100% 100%}}
 #manage{position:absolute;top:3%;right:3%;background:#49351ed9;color:#fff2d7;font-size:14px;padding:9px 13px}
 @media(max-width:550px){#manage{top:auto;bottom:23%;right:2%}}
-#admin{max-height:90dvh}#admin input[type=password]{display:block;margin:12px auto;padding:13px;border:0;border-radius:9px;width:min(100%,320px);font-size:16px}
+#admin{max-height:90dvh}#admin input[type=email],#admin input[type=password]{display:block;margin:12px auto;padding:13px;border:0;border-radius:9px;width:min(100%,320px);font-size:16px}
 #gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:12px;max-height:48dvh;overflow:auto;margin:16px 0}
 #gallery label{position:relative;border:3px solid transparent;border-radius:10px;overflow:hidden;cursor:pointer;background:#fff4d9}
 #gallery label:has(:checked){border-color:#ffc14e;background:#ffe5aa}
@@ -41,7 +41,7 @@ header{transition:color 1.8s,text-shadow 1.8s}h1 img{transition:filter 1.8s}
 <header><h1><img src="wishing-tree-title.png" width="3507" height="748" alt="Wishing Tree"></h1>拖曳旋轉 · 雙指縮放 · 點卡片閱讀</header>
 <aside><button id=plus aria-label=放大>＋</button><button id=home aria-label=重設>⌂</button><button id=minus aria-label=縮小>−</button></aside>
 <footer><div id=qr>連線中…</div><div><b>掃碼寫下心願</b><div id=count></div><button id=write>✎　我要許願</button></div></footer>
-<dialog id=editor><h2>寫下你的心願</h2><p>用手指或觸控筆畫下祝福，送出後，掃碼者也能看見卡片</p><canvas width=960 height=640 id=paper></canvas><nav id=inks><button id=undo>復原</button><button id=clearAll>清空</button></nav><p id=msg role=status></p><nav><button id=cancel>取消</button><button id=send>送出心願 ✧</button></nav></dialog>
+<dialog id=editor><h2>寫下你的心願</h2><p>用手指或觸控筆畫下祝福，送出後，卡片會公開儲存在雲端，請勿填寫個資</p><canvas width=960 height=640 id=paper></canvas><nav id=inks><button id=undo>復原</button><button id=clearAll>清空</button></nav><p id=msg role=status></p><nav><button id=cancel>取消</button><button id=send>送出心願 ✧</button></nav></dialog>
 <dialog id=reader><h2 id=caption></h2><img id=view><button id=closeView>關閉</button></dialog>
 
 <button id=manage hidden>管理卡片</button>
@@ -49,14 +49,13 @@ header{transition:color 1.8s,text-shadow 1.8s}h1 img{transition:filter 1.8s}
 <h2 id=adminTitle>管理卡片</h2>
 <form id=login>
 <p id=hint></p>
-<input id=secret type=password required placeholder="管理密碼" aria-label="管理密碼" autocomplete=current-password>
-<input id=repeatSecret type=password placeholder="再次輸入密碼" aria-label="再次輸入密碼" autocomplete=new-password>
+<input id=email type=email autocomplete=username required placeholder="管理員電子郵件" aria-label="電子郵件"><input id=secret type=password required placeholder="管理密碼" aria-label="管理密碼" autocomplete=current-password>
 <nav><button type=button id=back>取消</button><button id=enter>登入</button></nav>
 </form>
 <section id=panel hidden><p id=total></p><div id=gallery></div>
-<nav><button id=logout>登出</button><button id=remove disabled>刪除所選</button></nav></section>
+<nav><button id=prev>上一頁</button><button id=next>下一頁</button><button id=migrate>匯入本機</button><button id=download>下載 ZIP</button><button id=logout>登出</button><button id=remove disabled>刪除所選</button></nav></section>
 <p id=adminMsg role=status></p></dialog>
-<script src=peerjs.min.js></script><script src=qrcode.js></script><script src=three.min.js></script><script src="wheat.js?v=1"></script><script src="birds.js?v=3"></script><script src="weather.js?v=11"></script><script src="app.js?v=9"></script></html>
+<script src=config.js></script><script src=jszip.min.js></script><script src=qrcode.js></script><script src=three.min.js></script><script src="wheat.js?v=1"></script><script src="birds.js?v=3"></script><script src="weather.js?v=11"></script><script src="app.js?v=cloud1"></script></html>
 
 
 

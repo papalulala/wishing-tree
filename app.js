@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id), room=location.hash.slice(1), ed=$('editor'),p=$('paper'),ctx=p.getContext('2d'),msg=$('msg'),send=$('send')
-let strokes=[],ink='#302440',pen=null,peer,hang,request
+let strokes=[],ink='#302440',pen=null,hang,request
 function redraw(){
  ctx.clearRect(0,0,960,640);ctx.lineWidth=7;ctx.lineJoin=ctx.lineCap='round'
  for(let [color,...pts] of strokes){ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(...pts[0]);for(let pt of pts)ctx.lineTo(...pt);ctx.stroke()}
@@ -12,86 +12,11 @@ function point(e){let r=p.getBoundingClientRect();return [(e.clientX-r.left)*960
 p.onpointerdown=e=>{if(pen!==null||send.disabled)return;pen=e.pointerId;p.setPointerCapture(pen);strokes.push([ink,point(e)]);p.onpointermove(e)}
 p.onpointermove=e=>{if(pen===e.pointerId){strokes.at(-1).push(point(e));redraw();request=null;msg.textContent=''}}
 p.onlostpointercapture=()=>pen=null
-$('undo').onclick=()=>{if(!send.disabled){strokes.pop();redraw();request=null}}
-$('clearAll').onclick=()=>{if(!send.disabled){strokes=[];redraw();request=null}}
+$('undo').onclick=()=>{if(!send.disabled){request=null;strokes.pop();redraw();request=null}}
+$('clearAll').onclick=()=>{if(!send.disabled){request=null;strokes=[];redraw();request=null}}
 $('write').onclick=()=>{msg.textContent='';ed.showModal()}
 $('cancel').onclick=()=>ed.close()
 $('closeView').onclick=()=>$('reader').close()
-let redrawCards,refreshPanel=()=>{};let displayLink,handleAdmin,handleReply,disconnectAdmin;const viewers=new Set();let built=false,watcher
-let saved=room?[]:JSON.parse(localStorage.getItem('starTree1')||'[]')
-function receive(d,fresh){
- if(!d||typeof d.id!=='string'||typeof d.img!=='string'||!d.img.startsWith('data:image/png;base64,')||saved.some(x=>x.id===d.id))return
- saved.push(d);if(built)hang(d.img,fresh)
-}
-function accept(d){
- if(!d||typeof d.id!=='string'||d.id.length>64||typeof d.img!=='string'||d.img.length>500000||!/^data:image\/png;base64,/.test(d.img))return '卡片格式或大小不符'
- if(saved.some(x=>x.id===d.id))return 'ok'
- let next=[...saved,{id:d.id,img:d.img}]
- try{localStorage.setItem('starTree1',JSON.stringify(next))}catch{return '主畫面儲存空間不足'}
- saved=next;refreshPanel();for(const c of viewers){if(c.open)c.send(next.at(-1))}hang(d.img,true);return 'ok'
-}
-send.onclick=()=>{
- if(!strokes.length){msg.textContent='請先寫字或畫圖';return}
- request??={id:crypto.randomUUID(),img:p.toDataURL()}
- let done=false,conn,timer=setTimeout(()=>finish('未收到確認，請確認主畫面在線或改用同一個 Wi-Fi 後重試'),16000)
- function finish(s){
- if(done)return;done=true;clearTimeout(timer);send.disabled=false;conn?.close()
- if(s==='ok'){if(room)receive(request,true);strokes=[];redraw();request=null;msg.textContent='✧ 心願已掛上樹！可以再寫一張。';if(!room)ed.close()}
- else msg.textContent=s
- }
- send.disabled=true;msg.textContent='正在掛上心願…'
- if(!room)return finish(accept(request))
- peer?.destroy();peer=new Peer()
- peer.on('error',()=>finish('無法連線，請重新掃碼或重試'))
- peer.on('open',()=>{if(done)return;conn=peer.connect(room,{reliable:true});conn.on('open',()=>conn.send(request));conn.on('data',finish);conn.on('error',()=>finish('連線中斷，請重試'))})
-}
-if(room){
- 
- document.body.className='remote'
- $('cancel').textContent='關閉看樹'
- $('cancel').onclick=()=>ed.close()
- ed.onclose=()=>{
-  document.body.className=''
-  if(!built){
-   built=true;$('qr').style.display='none'
-   document.querySelector('footer b').textContent='Wishing Tree'
-   build()
-   watcher=new Peer()
-   const offline=()=>document.querySelector('footer b').textContent='連線中斷 · 顯示已收到的卡片'
-   watcher.on('error',offline)
-   watcher.on('open',()=>{
-    const link=displayLink=watcher.connect(room,{reliable:true})
-    link.on('open',()=>link.send({watch:true}))
-    link.on('data',d=>{
-     if(d?.adminReply){handleReply(d);return}
-     if(Array.isArray(d?.removed)){saved=saved.filter(x=>!d.removed.includes(x.id));redrawCards()}
-     else receive(d,false)
-     refreshPanel()
-    })
-    link.on('close',()=>{offline();disconnectAdmin()});link.on('error',()=>{offline();disconnectAdmin()})
-   })
-  }
- }
- ed.showModal()
-}else{
- build()
- const qr=$('qr')
- function host(){
- peer?.destroy();peer=new Peer()
- peer.on('open',id=>{let q=qrcode(0,'M');q.addData(location.href.split('#')[0]+'#'+id);q.make();qr.innerHTML=q.createSvgTag(4,16);qr.onclick=()=>{ $('view').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(q.createSvgTag(10,40));$('caption').textContent='掃碼許願';$('reader').showModal()}})
- peer.on('connection',c=>{
-  c.on('close',()=>viewers.delete(c))
-  c.on('data',d=>{
-   if(d?.adminAction){handleAdmin(c,d);return}
-   if(d?.watch===true){if(!viewers.has(c)){viewers.add(c);for(const item of saved)c.send(item)}return}
-   c.send(accept(d))
-  })
- })
- function retry(){qr.textContent='點此重連';qr.onclick=host}
- peer.on('disconnected',retry);peer.on('error',e=>{if(!peer.open)retry()})
- }
- host()
-}
 function build(){
 const T=THREE,S=new T.Scene(),C=new T.PerspectiveCamera(40,1,.1,100),R=new T.WebGLRenderer({alpha:true,antialias:true}),el=R.domElement
 $('scene').append(el);R.setPixelRatio(Math.min(devicePixelRatio,2))
@@ -163,21 +88,19 @@ function card(img,i,sample=false){
  g.fillStyle=['#ffdb93','#f8a9b3','#a5e4df','#dabdff'][i%4];g.fillRect(0,0,528,380);g.fillStyle='#fff5de';g.fillRect(12,12,504,356)
  if(sample){g.fillStyle='#903d53';g.textAlign='center';g.font='bold 114px serif';g.fillText(img,264,235);img=sheet.toDataURL()}
  else{let im=new Image();im.onload=()=>{g.drawImage(im,12,22,504,336);tex.needsUpdate=true};im.src=img}
- let m=new T.Sprite(new T.SpriteMaterial({map:tex,rotation:(rand()-.5)*.32}));m.position.copy(b);m.position.y-=.19;m.scale.set(.57,.41,1);m.userData={img,sample,rope};S.add(m);cards.push(m)
+ let m=new T.Sprite(new T.SpriteMaterial({map:tex,rotation:(rand()-.5)*.32}));m.position.copy(b);m.position.y-=.19;m.scale.set(.57,.41,1);m.userData={img,sample,rope,id:saved[cards.length]?.id};if(highlight===m.userData.id)m.userData.born=performance.now();S.add(m);cards.push(m)
  return Math.atan2(b.x,b.z)
 }
-;['平安','健康','幸福','勇氣','好運','快樂','自由','相遇'].forEach((s,i)=>card(s,i*4+1,true))
-hang=(img,fresh)=>{let i=cards.length-8,a=card(img,Array.from({length:36},(_,k)=>k).filter(k=>k>29||k%4!==1)[i%28]+36*Math.floor(i/28));if(fresh){target=theta+Math.atan2(Math.sin(a-theta),Math.cos(a-theta));zoom=1;tilt=0}
+hang=(img,fresh)=>{let i=cards.length,a=card(img,Array.from({length:36},(_,k)=>k).filter(k=>k>29||k%4!==1)[i%28]+36*Math.floor(i/28));if(fresh){target=theta+Math.atan2(Math.sin(a-theta),Math.cos(a-theta));zoom=1;tilt=0}
 $('count').textContent=saved.length+' 張心願卡'}
 saved.forEach((d,i)=>hang(d.img,!!room&&i===saved.length-1));$('count').textContent=saved.length+' 張心願卡'
-redrawCards=()=>{
- for(const m of cards.splice(8)){
+redrawCards=(fresh=false)=>{
+ for(const m of cards.splice(0)){
   const rope=m.userData.rope
   S.remove(m,rope);rope.geometry.dispose();rope.material.dispose()
   m.material.map.dispose();m.material.dispose()
  }
- if($('reader').open&&$('caption').textContent==='一張心願'){$('reader').close();$('view').removeAttribute('src')}
- saved.forEach(d=>hang(d.img,false));$('count').textContent=saved.length+' 張心願卡'
+ saved.forEach((d,i)=>hang(d.img,fresh&&i===saved.length-1));$('count').textContent=saved.length+' 張心願卡'
 }
 function resize(){
  let w=innerWidth,h=innerHeight;R.setSize(w,h);C.aspect=w/h;C.updateProjectionMatrix();dist=Math.max(15.6,13.4/C.aspect)
@@ -199,169 +122,158 @@ el.onpointercancel=e=>{fingers.delete(e.pointerId);tap=null}
 el.onpointerup=e=>{
  fingers.delete(e.pointerId);if(!tap)return;tap=null
  ray.setFromCamera({x:e.x/innerWidth*2-1,y:1-e.y/innerHeight*2},C)
- let hit=ray.intersectObjects(cards)[0];if(hit){let d=hit.object.userData;$('caption').textContent=d.sample?'示範心願':'一張心願';$('view').src=d.img;$('reader').showModal()}
+ let hit=ray.intersectObjects(cards)[0];if(hit)openCard(hit.object.userData)
 }
 R.setAnimationLoop(t=>{
 
  motions.forEach(update=>update(t||0));theta+=(target-theta)*.1;let r=dist/zoom,y=.12
  C.position.set(r*Math.sin(theta)*Math.cos(tilt),y+r*Math.sin(tilt+.05),r*Math.cos(theta)*Math.cos(tilt));C.lookAt(0,y,0);climate?.frame(t||0,C)
- cards.forEach((m,i)=>m.material.rotation=.09*Math.sin(t*.0015+i*13));R.render(S,C)
+ cards.forEach((m,i)=>{m.material.rotation=.09*Math.sin(t*.0015+i*13);if(m.userData.born){const f=Math.max(0,1-(t-m.userData.born)/2300);m.material.color.setRGB(1+f,1+.6*f,1);m.scale.set(.57*(1+f),.41*(1+f),1)}});R.render(S,C)
 })
 }
 
 
-{
- const modal=$('admin'),form=$('login'),panel=$('panel'),gallery=$('gallery'),note=$('adminMsg')
- const key='wishing-tree-admin-v1',selected=new Set()
- let active=false,record,epoch=0,timeout
- async function verifier(password,salt){
-  const encode=s=>new TextEncoder().encode(s)
-  const material=await crypto.subtle.importKey('raw',encode(password),'PBKDF2',false,['deriveBits'])
-  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:encode(salt)},material,256)
-  return Array.from(new Uint8Array(bits)).join('.')
- }
- const sessions=new WeakMap(),attempts=[]
- let pending,checking=false
- disconnectAdmin=()=>{if(modal.open)modal.close()}
- handleReply=d=>{if(pending&&pending.id===d.adminReply)pending.finish(d.result)}
- function remote(adminAction,extra){
-  if(!displayLink?.open||pending)return Promise.resolve('尚未連上展示端，請稍後再試或重新掃碼。')
-  return new Promise(resolve=>{
-   const id=crypto.randomUUID()
-   const timer=setTimeout(()=>finish('展示端沒有回應，請確認展示端已更新並重新掃碼。'),12000)
-   function finish(result){clearTimeout(timer);pending=null;resolve(result)}
-   pending={id,finish}
-   try{displayLink.send({adminAction,id,...extra})}catch{finish('連線中斷，請重新掃碼。')}
-  })
- }
- handleAdmin=async(c,d)=>{
-  if(room||!viewers.has(c))return
-  const reply=result=>{if(c.open)c.send({adminReply:d.id,result})}
-  if(d.adminAction==='logout'){sessions.delete(c);return}
-  const stored=localStorage.getItem(key)
-  if(!stored)return reply('請先在展示端設定管理密碼。')
-  if(d.adminAction==='login'){
-   while(attempts.length&&Date.now()-attempts[0]>60000)attempts.shift()
-   if(checking||attempts.length>=5)return reply('請稍後再試，每分鐘最多嘗試 5 次。')
-   if(typeof d.password!=='string'||d.password.length>512)return reply('密碼格式錯誤。')
-   checking=true;attempts.push(Date.now())
-   const session={until:0,stored};sessions.set(c,session)
-   try{
-    const config=JSON.parse(stored)
-    const proof=await verifier(d.password,config.salt)
-    if(sessions.get(c)!==session||!c.open)return
-    if(proof!==config.proof||stored!==localStorage.getItem(key))return reply('密碼錯誤，請再試一次。')
-    attempts.pop();session.until=Date.now()+300000;reply('ok')
-   }catch{reply('驗證失敗。')}finally{checking=false}
-   return
-  }
-  const session=sessions.get(c)
-  if(!session||session.stored!==stored||session.until<=Date.now())return reply('請關閉管理面板並重新登入。')
-  if(d.adminAction!=='remove'||!Array.isArray(d.ids)||!d.ids.length)return
-  const ids=new Set(d.ids)
-  try{
-   const current=JSON.parse(localStorage.getItem('starTree1')||'[]')
-   const next=current.filter(x=>!ids.has(x.id))
-   localStorage.setItem('starTree1',JSON.stringify(next));saved=next
-  }catch{return reply('展示端儲存失敗，尚未刪除。')}
-  session.until=Date.now()+300000
-  selected.clear();redrawCards();refreshPanel()
-  for(const v of viewers)if(v.open)v.send({removed:d.ids})
-  reply('ok')
- }
-
- function lock(){
-  if(room&&displayLink?.open&&(active||pending))displayLink.send({adminAction:"logout"})
-  if(pending)pending.finish("已取消")
-  active=false;epoch++;clearTimeout(timeout);selected.clear();gallery.replaceChildren()
-  form.reset();form.hidden=false;panel.hidden=true;note.textContent='';$('enter').disabled=false
- }
- function renew(){clearTimeout(timeout);timeout=setTimeout(()=>modal.close(),300000)}
- function countSelection(){
-  $('remove').disabled=!selected.size
-  $('remove').textContent='刪除所選（'+selected.size+'）'
- }
- refreshPanel=()=>{
-  if(!active)return
-  gallery.replaceChildren()
-  $('total').textContent=saved.length?'共 '+saved.length+' 張留言卡，請勾選要刪除的卡片':'目前沒有留言卡'
-  for(const d of [...saved].reverse()){
-   const label=document.createElement('label'),box=document.createElement('input'),img=document.createElement('img')
-   box.type='checkbox';box.checked=selected.has(d.id)
-   box.onchange=()=>{renew();note.textContent='';if(box.checked)selected.add(d.id);else selected.delete(d.id);countSelection()}
-   img.alt='留言卡 '+(saved.indexOf(d)+1);img.src=d.img
-   label.append(box,img);gallery.append(label)
-  }
-  countSelection()
- }
- $('manage').hidden=false
- $('manage').onclick=()=>{
-  lock();record=room?'remote':localStorage.getItem(key)
-  $('adminTitle').textContent=record?'管理員登入':'設定管理密碼'
-  $('hint').textContent=record?'登入後即可管理這台裝置的留言卡。':'首次使用，請設定至少 8 個字元的密碼。僅適用於此瀏覽器，請妥善保存。'
-  if(room)$('hint').textContent='請輸入展示端設定的管理密碼。僅在信任的展示畫面掃碼後登入。'
-  $('repeatSecret').hidden=!!record;$('repeatSecret').disabled=!!record
-  $('secret').autocomplete=record?'current-password':'new-password'
-  $('enter').textContent=record?'登入':'設定並登入'
-  modal.showModal();$('secret').focus()
- }
- modal.onclose=lock
- $('back').onclick=$('logout').onclick=()=>modal.close()
- form.onsubmit=async e=>{
-  e.preventDefault()
-  const password=$('secret').value,token=epoch
-  if(!record&&(password.trim().length<8||password!==$('repeatSecret').value)){
-   note.textContent='密碼至少需 8 個字元，且兩次輸入須相同。';return
-  }
-  $('enter').disabled=true
-  try{
-   if(room){
-    note.textContent='正在連線至展示端…'
-    const result=await remote('login',{password})
-    if(epoch!==token||!modal.open)return
-    if(result!=='ok'){note.textContent=result;form.reset();return}
-   }else{
-   const salt=record?JSON.parse(record).salt:crypto.randomUUID()
-   const proof=await verifier(password,salt)
-   if(epoch!==token||!modal.open)return
-   if(record!==localStorage.getItem(key)){modal.close();return}
-   if(record&&JSON.parse(record).proof!==proof){note.textContent='密碼錯誤，請再試一次。';form.reset();return}
-   if(!record){record=JSON.stringify({salt,proof});localStorage.setItem(key,record)}
+let saved=[],ids=[],revision=-1,redrawCards,highlight,token='',page=0,working=false,rotated=0,reading,adminTimer
+const cache=new Map(),selected=new Set(),modal=$('admin'),note=$('adminMsg'),cfg=window.wishConfig
+async function api(path,body,auth=''){
+ const headers={'Content-Type':'application/json',apikey:cfg.key}
+ if(auth)headers.Authorization='Bearer '+auth
+ const res=await fetch(cfg.url+path,{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(20000)})
+ if(!res.ok)throw Error('請檢查網路、帳號或使用額度。')
+ const raw=await res.text();return raw?JSON.parse(raw):null
+}
+const rpc=(name,data={},auth='')=>api('/rest/v1/rpc/wish_'+name,data,auth)
+async function images(list,originals=false){
+ const missing=list.filter(id=>originals||!cache.has(id))
+ const rows=missing.length?await rpc('get',{ids:missing,originals}):[]
+ if(originals)return rows
+ for(const row of rows)cache.set(row.id,row.img)
+ const result=list.filter(id=>cache.has(id)).map(id=>({id,img:cache.get(id)}))
+ while(cache.size>150)cache.delete(cache.keys().next().value)
+ return result
+}
+async function refresh(rotate=false){
+ if(working||document.hidden)return
+ working=true
+ try{
+  const state=await rpc('index',{known:revision})
+  const all=state?.ids||ids
+  const latest=state&&revision!==-1&&all[0]&&!ids.includes(all[0])?all[0]:null
+  let shown=saved.map(d=>d.id).filter(id=>all.includes(id))
+  if(!shown.length)shown=all.slice(0,40)
+  else if(state)shown=[...new Set([...all.filter(id=>!ids.includes(id)),...shown,...all])].slice(0,40)
+  if(rotate&&all.length>40&&!latest){
+   const pool=all.filter(id=>!shown.includes(id))
+   for(let i=0;i<Math.min(4,pool.length);i++){
+    const j=Math.floor(Math.random()*pool.length)
+    shown[4+rotated++%36]=pool.splice(j,1)[0]
    }
-   form.reset();form.hidden=true;panel.hidden=false;active=true;note.textContent='';$('adminTitle').textContent='管理留言卡'
-   renew();refreshPanel()
-  }catch{note.textContent='無法驗證，請確認已啟用瀏覽器儲存功能。'}
-  finally{if(epoch===token)$('enter').disabled=false}
- }
- $('remove').onclick=async()=>{
-  if(!active||!modal.open||!selected.size||!room&&record!==localStorage.getItem(key))return
-  if(!confirm('確定永久刪除選取的 '+selected.size+' 張留言卡？刪除後無法復原。'))return
-  const removed=[...selected]
-  if(room){
-   const token=epoch
-   $('remove').disabled=true
-   const result=await remote('remove',{ids:removed})
-   if(token!==epoch)return
-   if(result==='ok'){selected.clear();note.textContent='展示端已刪除選取的卡片。';renew()}
-   else note.textContent=result
-   refreshPanel();return
   }
-  try{
-   const current=JSON.parse(localStorage.getItem('starTree1')||'[]')
-   const next=current.filter(d=>!selected.has(d.id))
-   localStorage.setItem('starTree1',JSON.stringify(next));saved=next
-  }catch{note.textContent='儲存失敗，尚未刪除。';return}
-  selected.clear();redrawCards();refreshPanel();renew()
-  note.textContent='已刪除 '+removed.length+' 張留言卡。'
-  for(const c of viewers)if(c.open)c.send({removed})
- }
- if(!room)window.onstorage=e=>{
-  if(e.key===key||e.key===null)modal.close()
-  if(e.key==='starTree1'||e.key===null){
-   const previous=saved;saved=JSON.parse(localStorage.getItem('starTree1')||'[]')
-   selected.clear();redrawCards();refreshPanel()
-   const removed=previous.filter(d=>!saved.some(x=>x.id===d.id)).map(d=>d.id)
-   for(const c of viewers)if(c.open&&removed.length)c.send({removed})
+  if(state||rotate&&all.length>40){
+   const next=await images(shown.reverse())
+   if(next.length!==shown.length)throw Error('更新中')
+   saved=next;highlight=latest;ids=all;revision=state?.revision??revision
+   for(const id of selected)if(!ids.includes(id))selected.delete(id)
+   for(const id of cache.keys())if(!ids.includes(id))cache.delete(id)
+   if(reading&&!ids.includes(reading))$('reader').close()
+   redrawCards(!!latest)
+   if(token&&state)await gallery()
   }
+  $('count').textContent=ids.length+' 張心願卡'
+ }catch{$('count').textContent='連線中斷，正在重試'}finally{working=false}
+}
+async function openCard(d){
+ reading=d.id;$('view').src=d.img;$('caption').textContent='一張心願';$('reader').showModal()
+ try{const [full]=await images([d.id],true);if(full&&reading===d.id)$('view').src=full.img}catch{}
+}
+async function upload(d,auth=''){
+ const tmp=document.createElement('canvas');tmp.width=240;tmp.height=160
+ const im=new Image();im.src=d.img;await im.decode()
+ tmp.getContext('2d').drawImage(im,0,0,240,160)
+ return rpc('add',{card_id:d.id,png:d.img,preview:tmp.toDataURL()},auth)
+}
+send.onclick=async()=>{
+ if(!strokes.length){msg.textContent='請先寫下心願';return}
+ send.disabled=true;msg.textContent='正在送出…'
+ request??={id:crypto.randomUUID(),img:p.toDataURL()}
+ try{
+  if(request.img.length>500000){msg.textContent='圖畫太大，請減少筆畫再試';return}
+  await upload(request);request=null;strokes=[];redraw();msg.textContent='已掛上許願樹！';await refresh()
+ }catch{msg.textContent='未確認送出，筆跡已保留，請重試。'}finally{send.disabled=false}
+}
+function lock(){
+ clearTimeout(adminTimer);token='';selected.clear();$('gallery').replaceChildren();$('login').reset();$('login').hidden=false;$('panel').hidden=true;note.textContent=''
+}
+$('manage').hidden=false
+$('manage').onclick=()=>{lock();modal.showModal()}
+modal.onclose=lock
+$('back').onclick=$('logout').onclick=()=>modal.close()
+$('login').onsubmit=async e=>{
+ e.preventDefault();$('enter').disabled=true
+ try{
+  const user=await api('/auth/v1/token?grant_type=password',{email:$('email').value.trim(),password:$('secret').value})
+  if(!await rpc('admin',{},user.access_token)||!modal.open)throw Error()
+  token=user.access_token;adminTimer=setTimeout(()=>modal.close(),900000);$('login').reset();$('login').hidden=true;$('panel').hidden=false;page=0;await gallery()
+ }catch{note.textContent='登入失敗，請確認管理權限與帳號密碼。'}finally{$('enter').disabled=false}
+}
+let drawVersion=0
+async function gallery(){
+ const version=++drawVersion
+ page=Math.max(0,Math.min(page,Math.ceil(ids.length/40)-1))
+ const rows=await images(ids.slice(page*40,page*40+40))
+ if(!token||version!==drawVersion)return
+ const box=$('gallery');box.replaceChildren()
+ $('prev').disabled=!page;$('next').disabled=(page+1)*40>=ids.length
+ function update(){
+  $('total').textContent='第 '+(page+1)+' 頁 · 共 '+ids.length+' 張 · 已選 '+selected.size+' 張'
+  $('remove').disabled=!selected.size
+ }
+ for(const row of rows){
+  const label=document.createElement('label'),input=document.createElement('input'),img=new Image()
+  img.src=row.img;input.type='checkbox';input.checked=selected.has(row.id)
+  input.onchange=()=>{if(input.checked)selected.add(row.id);else selected.delete(row.id);update()}
+  label.append(input,img);box.append(label)
+ }
+ update()
+}
+$('prev').onclick=()=>{page--;gallery()};$('next').onclick=()=>{page++;gallery()}
+function action(id,fn){
+ $(id).onclick=async()=>{
+  if(!token)return
+  $(id).disabled=true
+  try{await fn();await refresh()}catch{note.textContent='操作未完成，請重新登入或重試。'}finally{$(id).disabled=id==='remove'&&!selected.size}
  }
 }
+action('remove',async()=>{
+ if(!selected.size||!confirm('永久刪除選取的 '+selected.size+' 張雲端留言卡？'))return
+ await rpc('remove',{ids:[...selected]},token);selected.clear();note.textContent='已刪除'
+})
+action('migrate',async()=>{
+ const marker='wishImported:'+cfg.url
+ const imported=new Set(JSON.parse(localStorage.getItem(marker)||'[]'))
+ const local=JSON.parse(localStorage.getItem('starTree1')||'[]').filter(d=>!ids.includes(d.id)&&!imported.has(d.id))
+ if(!local.length){note.textContent='沒有待匯入的卡片';return}
+ if(!confirm('將 '+local.length+' 張本機留言公開到雲端？本機原件仍會保留。'))return
+ for(let i=0;i<local.length;i++){if(!token)return;await upload(local[i],token);imported.add(local[i].id);localStorage.setItem(marker,JSON.stringify([...imported]));note.textContent='已匯入 '+(i+1)+' / '+local.length}
+})
+action('download',async()=>{
+ const list=selected.size?[...selected]:[...ids],zip=new JSZip()
+ if(!list.length){note.textContent='目前沒有可下載的卡片';return}
+ for(let i=0;i<list.length;i+=20){
+  if(!token)return
+  const batch=list.slice(i,i+20),rows=await images(batch,true)
+  if(rows.length!==batch.length)throw Error()
+  for(const row of rows)zip.file(row.id+'.png',row.img.split(',')[1],{base64:true})
+  note.textContent='正在打包 '+(i+rows.length)+' / '+list.length
+ }
+ const a=document.createElement('a');a.href=URL.createObjectURL(await zip.generateAsync({type:'blob'}));a.download='wishes.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);note.textContent='已建立 ZIP'
+})
+$('hint').textContent='請使用許願樹管理員帳號登入，請勿輸入 GitHub 或資料庫密碼。'
+const url=location.origin+location.pathname+'#write',q=qrcode(0,'M');q.addData(url);q.make()
+$('qr').innerHTML=q.createSvgTag(4,16)
+$('qr').onclick=()=>{reading=null;$('caption').textContent='掃碼許願';$('view').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(q.createSvgTag(10,40));$('reader').showModal()}
+if(room){$('cancel').textContent='關閉看樹';ed.showModal()}
+build()
+if(cfg.url&&cfg.key){
+ refresh();let ticks=0;setInterval(()=>refresh(++ticks%5===0),3000)
+}else{$('count').textContent='雲端尚未設定';send.disabled=true}
