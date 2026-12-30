@@ -17,7 +17,7 @@ $('clearAll').onclick=()=>{if(!send.disabled){strokes=[];redraw();request=null}}
 $('write').onclick=()=>{msg.textContent='';ed.showModal()}
 $('cancel').onclick=()=>ed.close()
 $('closeView').onclick=()=>$('reader').close()
-let redrawCards,refreshPanel=()=>{};const viewers=new Set();let built=false,watcher
+let redrawCards,refreshPanel=()=>{};let displayLink,handleAdmin,handleReply,disconnectAdmin;const viewers=new Set();let built=false,watcher
 let saved=room?[]:JSON.parse(localStorage.getItem('starTree1')||'[]')
 function receive(d,fresh){
  if(!d||typeof d.id!=='string'||typeof d.img!=='string'||!d.img.startsWith('data:image/png;base64,')||saved.some(x=>x.id===d.id))return
@@ -60,13 +60,15 @@ if(room){
    const offline=()=>document.querySelector('footer b').textContent='連線中斷 · 顯示已收到的卡片'
    watcher.on('error',offline)
    watcher.on('open',()=>{
-    const link=watcher.connect(room,{reliable:true})
+    const link=displayLink=watcher.connect(room,{reliable:true})
     link.on('open',()=>link.send({watch:true}))
     link.on('data',d=>{
+     if(d?.adminReply){handleReply(d);return}
      if(Array.isArray(d?.removed)){saved=saved.filter(x=>!d.removed.includes(x.id));redrawCards()}
      else receive(d,false)
+     refreshPanel()
     })
-    link.on('close',offline);link.on('error',offline)
+    link.on('close',()=>{offline();disconnectAdmin()});link.on('error',()=>{offline();disconnectAdmin()})
    })
   }
  }
@@ -80,6 +82,7 @@ if(room){
  peer.on('connection',c=>{
   c.on('close',()=>viewers.delete(c))
   c.on('data',d=>{
+   if(d?.adminAction){handleAdmin(c,d);return}
    if(d?.watch===true){if(!viewers.has(c)){viewers.add(c);for(const item of saved)c.send(item)}return}
    c.send(accept(d))
   })
@@ -207,7 +210,7 @@ R.setAnimationLoop(t=>{
 }
 
 
-if(!room){
+{
  const modal=$('admin'),form=$('login'),panel=$('panel'),gallery=$('gallery'),note=$('adminMsg')
  const key='wishing-tree-admin-v1',selected=new Set()
  let active=false,record,epoch=0,timeout
@@ -217,7 +220,59 @@ if(!room){
   const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:encode(salt)},material,256)
   return Array.from(new Uint8Array(bits)).join('.')
  }
+ const sessions=new WeakMap(),attempts=[]
+ let pending,checking=false
+ disconnectAdmin=()=>{if(modal.open)modal.close()}
+ handleReply=d=>{if(pending&&pending.id===d.adminReply)pending.finish(d.result)}
+ function remote(adminAction,extra){
+  if(!displayLink?.open||pending)return Promise.resolve('尚未連上展示端，請稍後再試或重新掃碼。')
+  return new Promise(resolve=>{
+   const id=crypto.randomUUID()
+   const timer=setTimeout(()=>finish('展示端沒有回應，請確認展示端已更新並重新掃碼。'),12000)
+   function finish(result){clearTimeout(timer);pending=null;resolve(result)}
+   pending={id,finish}
+   try{displayLink.send({adminAction,id,...extra})}catch{finish('連線中斷，請重新掃碼。')}
+  })
+ }
+ handleAdmin=async(c,d)=>{
+  if(room||!viewers.has(c))return
+  const reply=result=>{if(c.open)c.send({adminReply:d.id,result})}
+  if(d.adminAction==='logout'){sessions.delete(c);return}
+  const stored=localStorage.getItem(key)
+  if(!stored)return reply('請先在展示端設定管理密碼。')
+  if(d.adminAction==='login'){
+   while(attempts.length&&Date.now()-attempts[0]>60000)attempts.shift()
+   if(checking||attempts.length>=5)return reply('請稍後再試，每分鐘最多嘗試 5 次。')
+   if(typeof d.password!=='string'||d.password.length>512)return reply('密碼格式錯誤。')
+   checking=true;attempts.push(Date.now())
+   const session={until:0,stored};sessions.set(c,session)
+   try{
+    const config=JSON.parse(stored)
+    const proof=await verifier(d.password,config.salt)
+    if(sessions.get(c)!==session||!c.open)return
+    if(proof!==config.proof||stored!==localStorage.getItem(key))return reply('密碼錯誤，請再試一次。')
+    attempts.pop();session.until=Date.now()+300000;reply('ok')
+   }catch{reply('驗證失敗。')}finally{checking=false}
+   return
+  }
+  const session=sessions.get(c)
+  if(!session||session.stored!==stored||session.until<=Date.now())return reply('請關閉管理面板並重新登入。')
+  if(d.adminAction!=='remove'||!Array.isArray(d.ids)||!d.ids.length)return
+  const ids=new Set(d.ids)
+  try{
+   const current=JSON.parse(localStorage.getItem('starTree1')||'[]')
+   const next=current.filter(x=>!ids.has(x.id))
+   localStorage.setItem('starTree1',JSON.stringify(next));saved=next
+  }catch{return reply('展示端儲存失敗，尚未刪除。')}
+  session.until=Date.now()+300000
+  selected.clear();redrawCards();refreshPanel()
+  for(const v of viewers)if(v.open)v.send({removed:d.ids})
+  reply('ok')
+ }
+
  function lock(){
+  if(room&&displayLink?.open&&(active||pending))displayLink.send({adminAction:"logout"})
+  if(pending)pending.finish("已取消")
   active=false;epoch++;clearTimeout(timeout);selected.clear();gallery.replaceChildren()
   form.reset();form.hidden=false;panel.hidden=true;note.textContent='';$('enter').disabled=false
  }
@@ -241,9 +296,10 @@ if(!room){
  }
  $('manage').hidden=false
  $('manage').onclick=()=>{
-  lock();record=localStorage.getItem(key)
+  lock();record=room?'remote':localStorage.getItem(key)
   $('adminTitle').textContent=record?'管理員登入':'設定管理密碼'
   $('hint').textContent=record?'登入後即可管理這台裝置的留言卡。':'首次使用，請設定至少 8 個字元的密碼。僅適用於此瀏覽器，請妥善保存。'
+  if(room)$('hint').textContent='請輸入展示端設定的管理密碼。僅在信任的展示畫面掃碼後登入。'
   $('repeatSecret').hidden=!!record;$('repeatSecret').disabled=!!record
   $('secret').autocomplete=record?'current-password':'new-password'
   $('enter').textContent=record?'登入':'設定並登入'
@@ -259,21 +315,37 @@ if(!room){
   }
   $('enter').disabled=true
   try{
+   if(room){
+    note.textContent='正在連線至展示端…'
+    const result=await remote('login',{password})
+    if(epoch!==token||!modal.open)return
+    if(result!=='ok'){note.textContent=result;form.reset();return}
+   }else{
    const salt=record?JSON.parse(record).salt:crypto.randomUUID()
    const proof=await verifier(password,salt)
    if(epoch!==token||!modal.open)return
    if(record!==localStorage.getItem(key)){modal.close();return}
    if(record&&JSON.parse(record).proof!==proof){note.textContent='密碼錯誤，請再試一次。';form.reset();return}
    if(!record){record=JSON.stringify({salt,proof});localStorage.setItem(key,record)}
+   }
    form.reset();form.hidden=true;panel.hidden=false;active=true;note.textContent='';$('adminTitle').textContent='管理留言卡'
    renew();refreshPanel()
   }catch{note.textContent='無法驗證，請確認已啟用瀏覽器儲存功能。'}
   finally{if(epoch===token)$('enter').disabled=false}
  }
- $('remove').onclick=()=>{
-  if(!active||!modal.open||!selected.size||record!==localStorage.getItem(key))return
+ $('remove').onclick=async()=>{
+  if(!active||!modal.open||!selected.size||!room&&record!==localStorage.getItem(key))return
   if(!confirm('確定永久刪除選取的 '+selected.size+' 張留言卡？刪除後無法復原。'))return
   const removed=[...selected]
+  if(room){
+   const token=epoch
+   $('remove').disabled=true
+   const result=await remote('remove',{ids:removed})
+   if(token!==epoch)return
+   if(result==='ok'){selected.clear();note.textContent='展示端已刪除選取的卡片。';renew()}
+   else note.textContent=result
+   refreshPanel();return
+  }
   try{
    const current=JSON.parse(localStorage.getItem('starTree1')||'[]')
    const next=current.filter(d=>!selected.has(d.id))
@@ -283,7 +355,7 @@ if(!room){
   note.textContent='已刪除 '+removed.length+' 張留言卡。'
   for(const c of viewers)if(c.open)c.send({removed})
  }
- window.onstorage=e=>{
+ if(!room)window.onstorage=e=>{
   if(e.key===key||e.key===null)modal.close()
   if(e.key==='starTree1'||e.key===null){
    const previous=saved;saved=JSON.parse(localStorage.getItem('starTree1')||'[]')

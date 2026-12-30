@@ -133,24 +133,28 @@ window.createWeather=function(hemi,key){
   const dusk=mode==='dusk',night=mode==='night',fade=dusk?smooth(17,30,t):0
   const dawn=night?smooth(20,30,t):0
   const dark=night?1-dawn:fade
+  const overcast=smooth(0,5,t),rain=mode==='rain'
+
   const style=(id,props)=>{const el=$(id);if(el.style)Object.assign(el.style,props)}
-  style('near',{mixBlendMode:night&&dawn>.01||mode==='sun'?'screen':'normal'})
+  style('near',{mixBlendMode:night&&dawn>.01||mode==='sun'||rain&&t<5?'screen':'normal'})
   style('midnight',{opacity:dark})
-  style('tone',{opacity:mode==='rain'?'':mode==='sun'?1:night?dawn:0})
-  style('twilight',{opacity:dusk?1-fade:0})
+  style('tone',{opacity:rain?1-overcast:mode==='sun'?1:night?dawn:0})
+  style('mist',{opacity:rain?overcast*(1-.62*smooth(11,15,t)):dusk?.38*(1-overcast):0})
+  if(rain){blendLight('sun','rain',overcast);gold.value=1-overcast;if(t>=5)key.position.set(-5,7,4)}
+  style('twilight',{opacity:dusk?overcast*(1-fade):0})
   if(dusk){
    const pink=smooth(3,19,t)
-   style('twilight',{background:'linear-gradient(hsl('+mix(282,254,pink)+' 42% 48%),hsl('+mix(352,314,pink)+' 64% 65%) 24%,hsl('+mix(28,348,pink)+' 100% 70%) 44%,#ffbe70 52%,#bf7072 73%,#743b64)'})
-   blendLight('dusk','night',fade)
-   key.position.set(-5,mix(2,7,fade),4)
+   style('twilight',{background:'linear-gradient(hsl('+mix(282,254,pink)+' 42% 48%),hsl('+mix(352,314,pink)+' 64% 65%) 24%,hsl('+mix(28,-12,pink)+' 100% 70%) 44%,#ffbe70 52%,#bf7072 73%,#743b64)'})
+   if(t<5)blendLight('rain','dusk',overcast);else blendLight('dusk','night',fade)
+   key.position.set(-5,mix(7,2,overcast)+5*fade,4)
   }
   if(night){blendLight('night','sun',dawn);gold.value=dawn}
-  rim.value=dusk?(1-fade)*(.78+.12*sin(t*.65)):0
+  rim.value=dusk?overcast*(1-fade)*(.78+.12*sin(t*.65)):0
   document.body.classList[dusk||night&&dawn<.53?'add':'remove']('dark')
  }
  function sunset(t,unit){
   const progress=smooth(0,24,t),x=w*(.19+.055*progress),y=h*(.315+.205*progress)
-  far.globalAlpha=1-smooth(14,24,t)
+  far.globalAlpha=smooth(0,5,t)*(1-smooth(14,24,t))
   glow(far,x,y,unit*.36,'#ffaf47eb')
   far.save();far.beginPath();far.rect(0,0,w,h*.482);far.clip()
   dot(far,x,y,unit*.043,'#fff2b6');far.restore()
@@ -172,7 +176,8 @@ window.createWeather=function(hemi,key){
 
  function frame(now,camera){
   cycle(now)
-  flock?.(now,mode,mode==='night'?smooth(20,30,(now-start)/1000):0)
+  const age=(now-start)/1000
+  flock?.(now,mode,mode==='night'?smooth(20,30,age):mode==='dusk'?smooth(17,30,age):0,smooth(0,5,age))
   field?.(now,'sun')
 
   const resized=w!==innerWidth||h!==innerHeight
@@ -186,7 +191,8 @@ window.createWeather=function(hemi,key){
   for(const g of [far,near]){g.globalAlpha=1;g.clearRect(0,0,w,h)}
   atmosphere(t)
   if(mode==='rain'){
-   const amount=Math.min(1,Math.max(0,(15-t)/4))
+   const amount=smooth(0,5,t)*Math.min(1,Math.max(0,(15-t)/4))
+   if(t<5) sunshine(t+60,unit,camera,1-smooth(0,5,t))
    if(t>11)document.body.classList.add('clear')
    if(t>=15){
     far.globalAlpha=0.10*Math.min(1,(t-15)/3);rainbow()
@@ -201,6 +207,7 @@ window.createWeather=function(hemi,key){
     near.stroke()
    }
   }else if(mode==='dusk'){
+   if(t<5){far.globalAlpha=.1*(1-smooth(0,5,t));rainbow()}
    sunset(t,unit)
    stars(t-30,unit,smooth(21,30,t))
   }else if(mode==='night'){
