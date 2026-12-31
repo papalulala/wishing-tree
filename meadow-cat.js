@@ -24,22 +24,29 @@
     ratio=Math.min(devicePixelRatio,3)
     canvas.width=canvas.height=Math.ceil(size*2*ratio)
     canvas.style.width=canvas.style.height=size*2+'px'
-    route=Math.min(width*.26,size*4.6)
+    route=width*.72
   }
   // Each stop has a curved approach, travel time, rest and pose.
   const stops=[
-    [-.39,.664,-.45,.69,6,3.8,'lake'],
-    [.12,.737,-.21,.765,7,3,'think'],
-    [.47,.665,.48,.731,6,4.6,'lake'],
-    [-.08,.653,.23,.637,8,1.6,'rest'],
-    [-.34,.714,-.43,.657,5,2.7,'think'],
-    [.31,.755,-.08,.785,9,2,'rest'],
-    [.05,.673,.44,.678,7,4,'lake'],
-    [-.47,.699,-.17,.724,7,2.5,'think'],
-    [.19,.699,-.16,.642,9,2,'rest']
+    [-.39,.664,-.35,.65,11,3.8,'lake'],
+    [-.14,.716,-.26,.721,7,3,'think'],
+    [.47,.665,.32,.766,13,4.6,'lake'],
+    [-.08,.653,.23,.637,12,1.6,'rest'],
+    [-.34,.691,-.43,.657,5,2.7,'think'],
+    [.31,.755,-.08,.754,14,2,'rest'],
+    [.05,.673,.44,.678,9,4,'lake'],
+    [-.47,.699,-.17,.685,11,2.5,'think'],
+    [.19,.699,-.16,.642,13,2,'rest']
   ]
   const period=stops.reduce((s,p)=>s+p[4]+p[5],0)
+  let clearing
   function draw(t){
+    const mode=document.body.dataset.weather
+    if(mode!=='rain'||!document.body.classList.contains('clear')) clearing=undefined
+    else clearing??=performance.now()
+    const rain=mode==='rain' && (clearing===undefined||performance.now()-clearing<4000)
+    const night=mode==='night'
+
     let elapsed=t%period,i=0
     while(elapsed>=stops[i][4]+stops[i][5]){
       elapsed-=stops[i][4]+stops[i][5];i++
@@ -59,7 +66,7 @@
     const walk=smooth(elapsed/.8)*smooth((duration-elapsed)/.8)
     const distance=Math.hypot(route*(cx-ax),height*(cy-ay))+Math.hypot(route*(bx-cx),height*(by-cy))
     const stride=2*PI*p*Math.min(duration*1.15,distance/(size*.19))
-    const x=width*(height<540 ? .745 : .68)+route*offset
+    const x=width*.5+route*offset
     const ground=height*depth
     const card=document.querySelector("footer")?.getBoundingClientRect()
     const y=card ? ground-Math.max(0,ground-card.top+size*.27)*smooth((card.right+size*1.4-x)/size) : ground
@@ -91,7 +98,35 @@
       oval(dx+side*2,-5-lift,6,5,c)
     }
     g.translate(0,bob)
+    const hand=rain?21:32+3*swing
+    const grip=rain?-56:-48+2*swing
+    if(night){
+      g.save()
+      g.translate(hand,grip)
+      g.rotate(.13*swing+.06*sin(t*2))
+      const light=g.createRadialGradient(0,19,2,0,19,52)
+      light.addColorStop(0,'#fff6a9')
+      light.addColorStop(.36,'rgba(255,184,50,.55)')
+      light.addColorStop(1,'rgba(255,151,23,0)')
+      oval(0,19,52,52,light)
+      oval(0,48,25,4,'#ffd55c55')
+      line('M-6 11 Q0 -9 6 11','#76412a',2.4)
+      oval(0,20,10,12,'#e78825')
+      oval(0,20,7.5,11,'#ffdc54')
+      oval(0,20,4.5,8,'#fffed1')
+      line('M-7 10 H7 M-7 30 H7','#86412b',4)
+      line('M0 32 V37','#e95535',3)
+      g.restore()
+    }
+    if(rain){
+      line('M21 -48 Q21 -40 15 -45 M21 -48 L21 -100 Q21 -109 2 -111','#784634',3)
+    }
     function arm(k){
+      if(k===1 && (rain||night)){
+        line('M5 -70 Q12 -46 '+hand+' '+grip,fur,8.4)
+        oval(hand,grip,5,5,fur)
+        return
+      }
       const x=k*(18*(1-Math.abs(side)*.7)-19*side*swing)*(1-bow)+bow*(k>0?8:-15)
       const y=-31-7*Math.abs(swing)-bow*(k>0?35:2)
       line('M'+k*6+' -71 Q'+(x*.58+k*(8+bow*14))+' -46 '+x+' '+y,k<0?'#f4ede5':fur,8.4)
@@ -102,6 +137,7 @@
     shape('M-8.8 -49 C-3 -54 -3 -52 -9.2 -45 M8.2 -55 C-2 -48 1 -46 8.5 -52 M8.9 -48 C3 -46 3 -43 9.2 -45 M-9.6 -40 Q-6 -44 -9.9 -37',gold)
     arm(1)
     if(back>=.5)tail()
+    g.save()
     // Original artwork coordinates, with the natural tilt levelled for walking.
     // Upright silhouette after rotation: ear -273.805, chin +234.734.
     const headHeight=95/5
@@ -126,6 +162,17 @@
     shape('M1495 797 C1588 754 1608 758 1556 825 Q1502 828 1495 797Z',ink)
     line('M1547 820 L1561 871 Q1544 922 1499 903 M1561 871 Q1631 906 1656 841',ink,13)
     g.restore()
+    g.restore()
+    if(rain){
+      g.save()
+      g.translate(2,-104)
+      g.rotate(.034*sin(t*2))
+      line('M0 -23 V-31','#714235',3)
+      shape('M-48 3 Q-40 -26 0 -27 Q40 -26 48 3 Q36 -4 24 3 Q12 -4 0 3 Q-12 -4 -24 3 Q-36 -4 -48 3','#c63942')
+      shape('M-24 3 Q-21 -22 0 -27 Q21 -22 24 3 Q12 -4 0 3 Q-12 -4 -24 3','#ff7060')
+      line('M-35 -10 Q-24 -21 -9 -23','#ffb594',2)
+      g.restore()
+    }
   }
   let start=performance.now()-1650,last=-100
   function frame(now){
@@ -133,6 +180,7 @@
     if(!reduce.matches) requestAnimationFrame(frame)
   }
   layout();frame(performance.now())
+  new MutationObserver(()=>{if(reduce.matches)draw(6)}).observe(document.body,{attributes:true,attributeFilter:["data-weather","class"]})
   addEventListener('resize',()=>{layout();draw(reduce.matches?6:(performance.now()-start)/1000)})
   reduce.addEventListener('change',()=>requestAnimationFrame(frame))
 })()
