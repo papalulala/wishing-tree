@@ -79,7 +79,9 @@
     canvas.style.left=x+'px';canvas.style.top=y+'px'
     g.setTransform(canvas.width/200,0,0,canvas.height/200,0,0)
     g.clearRect(0,0,200,200);g.translate(100,156)
-    const scale=.60*(1-.12*smooth((.73-depth)/.075))
+    // Project from the final foot position, including the bend around the roots.
+    const perspective=Math.max(0,Math.min(1,(y/height-.65)/.16))
+    const scale=.46+.28*perspective
     g.scale(scale,scale);g.lineCap='round'
     oval(2,0,26,4,'#69411c40');oval(0,-1,15,2.6,'#57351455')
     const bob=1.6*walk*cos(2*stride)+.65*sin(t*2.6)
