@@ -17,7 +17,7 @@
   }
   const smooth=x=>x<=0?0:x>=1?1:x*x*(3-2*x)
   // Travel, pause to think, turn uphill, then retrace the trail.
-  let width,height,size,route,ratio
+  let width,height,size,route,ratio,rootY
   function layout(){
     width=innerWidth;height=document.body.getBoundingClientRect().height || innerHeight
     size=Math.min(96,width*.135,Math.max(46,height*.102),height*.16)
@@ -25,6 +25,10 @@
     canvas.width=canvas.height=Math.ceil(size*2*ratio)
     canvas.style.width=canvas.style.height=size*2+'px'
     route=width*.72
+    // Project the lowest bark vertex with the default camera in app.js.
+    const distance=Math.max(15.6,13.4*height/width)
+    const tilt=sin(.05), drop=2.7997525, z=.29574
+    rootY=height*(.5+(drop+z*tilt)/(2*Math.tan(PI/9)*(distance*(1+tilt*tilt)+drop*tilt-z)))
   }
   // Each stop has a curved approach, travel time, rest and pose.
   const stops=[
@@ -72,15 +76,20 @@
     const centerDistance=Math.abs(x-width*.5)
     const clearance=Math.max(width*.14,size*.49+width*.085)
     const bend=1-smooth((centerDistance-clearance)/(width*.075))
-    const ground=height*depth
     const card=document.querySelector('footer')?.getBoundingClientRect()
-    const lane=Math.max(.792*height,Math.min(.811*height,(card?.top??height)-6))
+    const portrait=width<height
+    const upperCard=card && card.top<height*.5
+    const limit=upperCard ? height : (card?.top??height)-6
+    const lane=portrait
+      ? Math.min(Math.max(.684*height,rootY+.058*height),limit-25)
+      : Math.max(.792*height,Math.min(.811*height,limit))
+    const ground=portrait ? height*.637+(depth-.637)*(lane-height*.637)/(.811-.637) : height*depth
     const y=ground+(lane-ground)*bend
     canvas.style.left=x+'px';canvas.style.top=y+'px'
     g.setTransform(canvas.width/200,0,0,canvas.height/200,0,0)
     g.clearRect(0,0,200,200);g.translate(100,156)
     // Project from the final foot position, including the bend around the roots.
-    const perspective=Math.max(0,Math.min(1,(y/height-.65)/.16))
+    const perspective=Math.max(0,Math.min(1,portrait ? (y/height-.64)/Math.max(.04,lane/height-.64) : (y/height-.65)/.16))
     const scale=.46+.28*perspective
     g.scale(scale,scale);g.lineCap='round'
     oval(2,0,26,4,'#69411c40');oval(0,-1,15,2.6,'#57351455')

@@ -89,6 +89,16 @@ html:has(#editor[open]),body:has(#editor[open]){
  #paper{grid-area:1/1/6/2;min-height:0;width:min(100%,calc((100svh - 66px) * 1.3736))}
  #editor h2{letter-spacing:0}
 }
+
+@media (orientation:landscape) and (max-height:600px){
+  footer{left:2%;top:12%;bottom:auto;transform-origin:top left;transform:scale(.8)}
+}
+@media (orientation:landscape) and (max-width:660px) and (max-height:600px){
+  footer{transform:scale(.68)}
+}
+@media (orientation:portrait) and (max-height:700px){
+  footer{bottom:1%;transform-origin:bottom center;transform:translateX(-50%) scale(.83)}
+}
 </style>
 <canvas id=wheat aria-hidden="true"></canvas><div id=tone></div><div id=mist></div><div id=twilight></div><div id=midnight></div><canvas id=far></canvas><canvas id=birds aria-hidden="true"></canvas><div id=scene></div><canvas id=near></canvas>
 <header><h1><img src="boai-title.png" width="8840" height="3769" alt="萬事 OK 許願樹"></h1>拖曳旋轉 · 雙指縮放 · 點卡片閱讀</header>
@@ -115,7 +125,7 @@ html:has(#editor[open]),body:has(#editor[open]){
 <section id=panel hidden><p id=total></p><div id=gallery></div>
 <nav><button id=prev>上一頁</button><button id=next>下一頁</button><button id=migrate>匯入本機</button><button id=download>下載 ZIP</button><button id=logout>登出</button><button id=remove disabled>刪除所選</button></nav></section>
 <p id=adminMsg role=status></p></dialog>
-<script src="meadow-cat.js?v=black1"></script><script src=config.js></script><script src=jszip.min.js></script><script src=qrcode.js></script><script src=three.min.js></script><script src="wheat.js?v=1"></script><script src="birds.js?v=3"></script><script src="weather.js?v=11"></script><script src="app.js?v=cloud7"></script></html>
+<script src="meadow-cat.js?v=mobile2"></script><script src=config.js></script><script src=jszip.min.js></script><script src=qrcode.js></script><script src=three.min.js></script><script src="wheat.js?v=1"></script><script src="birds.js?v=3"></script><script src="weather.js?v=11"></script><script src="app.js?v=cloud7"></script></html>
 
 
 
