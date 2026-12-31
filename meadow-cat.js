@@ -29,14 +29,14 @@
   // Each stop has a curved approach, travel time, rest and pose.
   const stops=[
     [-.39,.664,-.35,.65,11,3.8,'lake'],
-    [-.14,.716,-.26,.721,7,3,'think'],
+    [-.23,.716,-.26,.721,7,3,'think'],
     [.47,.665,.32,.766,13,4.6,'lake'],
-    [-.08,.653,.23,.637,12,1.6,'rest'],
+    [-.24,.653,.23,.637,12,1.6,'rest'],
     [-.34,.691,-.43,.657,5,2.7,'think'],
     [.31,.755,-.08,.754,14,2,'rest'],
-    [.05,.673,.44,.678,9,4,'lake'],
+    [.235,.673,.44,.678,9,4,'lake'],
     [-.47,.699,-.17,.685,11,2.5,'think'],
-    [.19,.699,-.16,.642,13,2,'rest']
+    [.245,.699,-.16,.642,13,2,'rest']
   ]
   const period=stops.reduce((s,p)=>s+p[4]+p[5],0)
   let clearing
@@ -67,9 +67,15 @@
     const distance=Math.hypot(route*(cx-ax),height*(cy-ay))+Math.hypot(route*(bx-cx),height*(by-cy))
     const stride=2*PI*p*Math.min(duration*1.15,distance/(size*.19))
     const x=width*.5+route*offset
+    // Keep the footpath below the root outline in the 1885 x 790 reference.
+    // Start the bend outside the canopy, leaving room for the tail and umbrella.
+    const centerDistance=Math.abs(x-width*.5)
+    const clearance=Math.max(width*.14,size*.49+width*.085)
+    const bend=1-smooth((centerDistance-clearance)/(width*.075))
     const ground=height*depth
-    const card=document.querySelector("footer")?.getBoundingClientRect()
-    const y=card ? ground-Math.max(0,ground-card.top+size*.27)*smooth((card.right+size*1.4-x)/size) : ground
+    const card=document.querySelector('footer')?.getBoundingClientRect()
+    const lane=Math.max(.792*height,Math.min(.811*height,(card?.top??height)-6))
+    const y=ground+(lane-ground)*bend
     canvas.style.left=x+'px';canvas.style.top=y+'px'
     g.setTransform(canvas.width/200,0,0,canvas.height/200,0,0)
     g.clearRect(0,0,200,200);g.translate(100,156)
